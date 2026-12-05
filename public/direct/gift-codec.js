@@ -22,6 +22,7 @@
     return Uint8Array.from(binary, (character) => character.charCodeAt(0));
   }
   async function encode(gift) {
+    if (!["gift", "wedding"].includes(gift.template)) throw new Error("Please choose Wish or Invitation.");
     const iv = crypto.getRandomValues(new Uint8Array(12));
     const cleartext = new TextEncoder().encode(JSON.stringify(gift));
     if (cleartext.length > 12000) throw new Error("Gift details are too long. Please shorten them.");
@@ -32,6 +33,7 @@
     return prefix + toBase64Url(token);
   }
   async function decode(token) {
+    if (token.startsWith("b1.")) throw new Error("Business cards are no longer available. Please choose Wish or Invitation.");
     if (!token.startsWith(prefix)) throw new Error("This gift link uses a legacy format.");
     const bytes = fromBase64Url(token.slice(prefix.length));
     if (bytes.length < 29 || bytes.length > 16000) throw new Error("This gift link is invalid.");
@@ -39,7 +41,8 @@
       const cleartext = await crypto.subtle.decrypt(
         { name: "AES-GCM", iv: bytes.slice(0, 12) }, await getKey(), bytes.slice(12)
       );
-      return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(cleartext));
+      const gift = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(cleartext));
+      return gift;
     } catch (error) {
       if (error instanceof SyntaxError) throw new Error("This gift link is invalid or has been altered.");
       if (error instanceof TypeError) throw new Error("Please open this gift in an updated browser.");

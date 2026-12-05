@@ -39,15 +39,54 @@
       <img class="paper-art paper-heart-small" src="/assets/paper-heart.svg" width="80" height="82" alt="">
     </div>
     <section id="keepsake" class="keepsake" hidden aria-labelledby="keepsake-wish">
-      <p class="mini-star">ONE LOVE. SO MANY MOMENTS.</p><h1 id="keepsake-wish"></h1><p id="names" class="names" hidden></p>
-      <p class="eyebrow timer-label" id="timer-label">Since a day close to our hearts...</p>
+      <div class="wedding-hero" id="wedding-hero" hidden>
+        <p class="wedding-kicker">WE ARE GETTING MARRIED</p>
+        <h1 id="wedding-title">
+          <span id="wedding-groom" class="wedding-name"></span>
+          <svg class="wedding-weds" viewBox="0 0 360 70" role="img" aria-label="weds">
+            <defs>
+              <linearGradient id="wedding-line-gradient" gradientUnits="userSpaceOnUse" x1="5" x2="355" y1="35" y2="35">
+                <stop offset="0" stop-color="#aa6e70" stop-opacity="0"/>
+                <stop offset=".18" stop-color="#aa6e70"/>
+                <stop offset=".82" stop-color="#aa6e70"/>
+                <stop offset="1" stop-color="#aa6e70" stop-opacity="0"/>
+              </linearGradient>
+              <clipPath id="wedding-word-clip"><rect class="wedding-word-reveal" x="113" y="0" width="134" height="70"/></clipPath>
+            </defs>
+            <path class="wedding-line-start" pathLength="100" d="M5 35 H110" style="--draw-delay:.15s;--draw-duration:.5s"/>
+            <text class="wedding-word" x="180" y="41" text-anchor="middle" clip-path="url(#wedding-word-clip)">WEDS</text>
+            <path class="wedding-heart-fill" d="M276 32 C276 25 284 23 288 30 C295 38 284 46 276 53 C268 46 257 38 264 30 C268 23 276 25 276 32 Z"/>
+            <path class="wedding-line-end" pathLength="100" d="M246 35 H260 C261 33 263 31 264 30 C268 23 276 25 276 32 C276 25 284 23 288 30 C295 38 284 46 276 53 C268 46 257 38 264 30 M289 35 H355" style="--draw-delay:3.3s;--draw-duration:1s"/>
+          </svg>
+          <span id="wedding-bride" class="wedding-name"></span>
+        </h1>
+      </div>
+      <div id="wish-hero">
+        <p class="mini-star">SOME MOMENTS STAY WITH US FOREVER</p>
+        <h1 id="keepsake-wish"></h1>
+        <p id="names" class="names" hidden></p>
+        <svg class="wish-divider" viewBox="0 0 360 70" aria-hidden="true">
+          <defs>
+            <linearGradient id="wish-line-gradient" gradientUnits="userSpaceOnUse" x1="5" x2="355" y1="35" y2="35">
+              <stop offset="0" stop-color="#aa6e70" stop-opacity="0"/>
+              <stop offset=".18" stop-color="#aa6e70"/>
+              <stop offset=".82" stop-color="#aa6e70"/>
+              <stop offset="1" stop-color="#aa6e70" stop-opacity="0"/>
+            </linearGradient>
+          </defs>
+          <path class="wish-line" pathLength="100" d="M5 35 H164" style="--draw-delay:.4s;--draw-duration:1.1s"/>
+          <path class="wish-heart-fill" d="M180 32 C180 25 188 23 192 30 C199 38 188 46 180 53 C172 46 161 38 168 30 C172 23 180 25 180 32 Z"/>
+          <path class="wish-line" pathLength="100" d="M164 35 C165 33 167 31 168 30 C172 23 180 25 180 32 C180 25 188 23 192 30 C199 38 188 46 180 53 C172 46 161 38 168 30 M193 35 H355" style="--draw-delay:1.5s;--draw-duration:1.8s"/>
+        </svg>
+      </div>
+      <p class="eyebrow timer-label" id="timer-label">Every moment since a day to remember...</p>
       <div class="panel timer" role="timer" aria-live="off"><div><strong id="years">0</strong><span>Years</span></div><div><strong id="months">0</strong><span>Months</span></div><div><strong id="days">0</strong><span>Days</span></div><div><strong id="hours">00</strong><span>Hours</span></div><div><strong id="minutes">00</strong><span>Minutes</span></div><div><strong id="seconds">00</strong><span>Seconds</span></div></div>
       <div class="details-grid">
-        <section class="panel detail heartbeat-panel"><img class="heartbeat-icon" src="/assets/heartbeat-heart.png" width="180" height="140" alt=""><div><h2 class="eyebrow" id="heartbeat-label">IT'S BEEN ABOUT</h2><p class="detail-number" id="heartbeats">0</p><p class="soft-copy" id="heartbeat-copy"><strong id="heartbeat-word">heartbeats</strong><span id="heartbeat-context"> since our special day.</span></p></div></section>
-        <section class="panel detail"><img class="calendar-icon" src="/assets/special-day-calendar.svg" width="180" height="140" alt=""><div><h2 class="eyebrow" id="next-label">OUR NEXT SPECIAL DAY</h2><p class="detail-number date-number" id="next-date"></p><p class="soft-copy" id="remaining"></p><div class="progress"><span id="progress"></span></div></div></section>
+        <section class="panel detail heartbeat-panel"><img class="heartbeat-icon" src="/assets/heartbeat-heart.png" width="180" height="140" alt=""><div><h2 class="eyebrow" id="heartbeat-label">IT'S BEEN ABOUT</h2><p class="detail-number" id="heartbeats">0</p><p class="soft-copy" id="heartbeat-copy"><strong id="heartbeat-word">heartbeats</strong><span id="heartbeat-context"> since a day worth remembering.</span></p></div></section>
+        <section class="panel detail"><img class="calendar-icon" src="/assets/special-day-calendar.svg" width="180" height="140" alt=""><div><h2 class="eyebrow" id="next-label">UNTIL THIS DAY RETURNS</h2><p class="detail-number date-number" id="next-date"></p><p class="soft-copy" id="remaining"></p><div class="progress"><span id="progress"></span></div></div></section>
       </div>
       <div class="letter-invitation">
-        <button id="open-letter" class="letter-reveal" aria-label="Open your love letter">
+        <button id="open-letter" class="letter-reveal" aria-label="Open your letter">
           <svg class="messenger-bird" viewBox="0 0 128 96" fill="none" aria-hidden="true">
             <path d="m66 54 18-40 23 5-30 37Z" class="bird-wing-far" fill="#d4abb7" stroke="#b37c8e" stroke-linejoin="round"/>
             <path d="m47 55-32-9 13 23 27-9Z" fill="#d9b7bf" stroke="#b37c8e" stroke-linejoin="round"/>
@@ -64,17 +103,17 @@
             <g transform="rotate(12 105 70)">
               <rect x="91" y="61" width="28" height="19" rx="2" fill="#fff9f0" stroke="#b89170"/>
               <path d="m92 63 13 9 13-9" stroke="#b89170" stroke-linejoin="round"/>
-              <path d="M105 75s-5-3-3-5c1-1 3 0 3 1 0-1 2-2 3-1 2 2-3 5-3 5Z" fill="#a34a62"/>
+              <path class="envelope-heart" d="M105 75s-5-3-3-5c1-1 3 0 3 1 0-1 2-2 3-1 2 2-3 5-3 5Z" fill="#a34a62"/>
             </g>
           </svg>
-          <span class="reveal-label">A little note from my heart <span aria-hidden="true">↗</span></span>
+          <span class="reveal-label">A little note for you <span aria-hidden="true">↗</span></span>
         </button>
       </div>
     </section>
     <section id="letter-screen" class="letter-screen" hidden aria-labelledby="letter-heading">
       <article class="letter-card">
         <header class="letter-header">
-          <h1 id="letter-heading">For my love.</h1>
+          <h1 id="letter-heading">Just for you.</h1>
           <div id="letter-bird-perch" class="letter-bird-perch" aria-hidden="true"></div>
         </header>
         <p id="letter-text" class="letter-text"></p>

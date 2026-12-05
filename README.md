@@ -1,8 +1,31 @@
 # Scanora
 
-Scanora is a static-first digital gift creator with four templates: gift-shop
-keepsake, bakery keepsake, wedding invitation, and visiting-card page. All
+Scanora is a static-first digital gift creator offering only a Wish keepsake and
+a Wedding Invitation. Both
 templates currently cost ₹49 as a one-time payment.
+
+Responsive templates retain the six-unit timer in one row and the transparent
+floating preview action. Wedding names shrink to fit their
+available width before wrapping exceptionally long text at a readable minimum.
+Letter headings allow up to three lines before reducing their size, and the
+decorative messenger bird retains its original size.
+On mobile, shorter letter headings sit beside the bird; longer headings use
+a centered stack rather than leaving the bird isolated at the right edge.
+
+Wish uses the same locally hosted Great Vibes calligraphy as the wedding names.
+Its opening fades in the wish and draws a line-heart-line flourish against the
+floral background before moving upward to reveal the details. Reduced-motion
+preferences show the completed design immediately.
+After the opening, Wish uses a content-sized heading area. Wedding keeps its
+original floral intro, then shows a compact, borderless name lockup with
+a static blush glow on its first screen. It sizes to its content rather than
+reserving a large portion of the mobile viewport, leaving more room for the
+timer and messenger bird. The first screen distributes spare height between
+sections with balanced outer padding, leaving clearance for the floating preview
+button. Longer content grows naturally instead of being squeezed to fit.
+The name lockup's dimensions stay constant during the opening so the transition
+remains smooth. The letter
+retains its own paper background.
 
 The site has no user accounts or gift-content database. Preview rendering,
 AES-GCM URL encoding, final gift rendering, and QR generation happen in the
@@ -75,6 +98,22 @@ is local build and test tooling; it is not deployed.
    Share, Open Gift, and Download QR actions. The unlocked result is saved in
    local and session storage for same-browser refresh/recovery.
 
+Shop links can select the form directly with `?t=u` (Wish) or `?t=w`
+(Invitation). Add a referral with, for example,
+`?t=u&ref=SHOP101`. Missing or invalid template codes show a chooser before
+the form; legacy `n` parameters do not select a template. A shop link takes
+precedence over a saved draft for another template.
+
+The former Business template is no longer available: `?t=b` shows the
+two-template chooser, old Business links show an unavailable message, and
+payment endpoints accept only `gift` (Wish) and `wedding` (Invitation).
+Removed-template drafts and previews are not restored as Wish pages.
+
+The wedding form collects the couple's names, date, 12-hour time, venue and an
+optional message. The invitation shows the names and event details; if no
+message is supplied, it displays a default note for guests. A Google Maps venue
+link opens from the map button without displaying the URL on the invitation.
+
 Copy or share the link immediately. Browser storage is not a cross-device
 backup, and losing both the link and the original browser data can make a
 personalised page unrecoverable. Anyone holding the full link can open and
@@ -95,12 +134,19 @@ a gift.
   `gift.html`; the link token is read from the URL fragment or the `?g=` query
   parameter.
 - Policy pages are rendered from `server/direct-pages.cjs` at build time as
-  static HTML. The source module is not deployed as a server.
+  static HTML and served directly by Vite during local development. About,
+  Pricing, Privacy, Terms, Refunds, Delivery and Contact reuse Scanora's policy
+  content and design, adapted for Wish/Invitation, signed payment verification
+  and browser-only recovery. Policy headings and prices use baseline-aligned
+  lining numerals. The source module is not deployed as a server.
 - `scripts/build-pages.cjs` copies the licensed local font files, emits
-  Cloudflare `_headers`, and restricts Function execution to `/api/*`.
-- Existing HTML structure and all rules in `public/direct/style.css` and
-  `public/direct/fonts.css` are preserved; only script entry points changed to
-  let Vite bundle the client code and QR library.
+  the policy stylesheets and Cloudflare `_headers`, and restricts Function
+  execution to `/api/*`.
+- Wedding names use Great Vibes, locally bundled from Fontsource under the SIL
+  Open Font License 1.1; the license is included in the built fonts directory.
+- Wish and Invitation retain their existing visual styles and local fonts.
+  Vite bundles the client entry points and QR library; the removed Business
+  form, renderer and template-specific styles are not included.
 
 ## Tests
 
@@ -110,7 +156,9 @@ npm test
 
 Tests cover calendar behavior and the Pages order and payment-verification
 functions. Razorpay responses are mocked in tests; a real test-mode checkout is
-still required before launch.
+still required before launch. Policy tests check local routing and built
+stylesheet/font availability. Have the policies reviewed for applicable legal
+requirements before launch; existing wording is not a compliance guarantee.
 
 To exercise the production build in a real headless Chrome or Edge browser:
 
@@ -123,5 +171,5 @@ other systems, or if your browser is elsewhere, set `BROWSER_EXECUTABLE_PATH`
 to the Chrome or Edge executable before running it. The test simulates Pages
 static routing locally and mocks Razorpay; it does not deploy or make a payment.
 It covers each template's preview, shareable link, checkout recovery and QR
-generation, plus the visiting-card download. Verify actual Pages routing and a
+generation, plus rejection of removed templates. Verify actual Pages routing and a
 real Razorpay test-mode payment after deployment.

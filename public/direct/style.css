@@ -30,6 +30,7 @@
 .policy-card li+li{margin-top:8px}
 .policy-card a:not(.primary){color:var(--ink);text-underline-offset:3px}
 .policy-card .policy-price{font:700 58px/1.2 var(--serif);color:var(--ink);margin:20px 0}
+.policy-card h1,.policy-card h2,.policy-card .policy-price{font-variant-numeric:lining-nums}
 .policy-price span{display:block;margin-top:8px;font:500 13px var(--sans);color:var(--muted)}
 .business-address{font-style:normal;padding:18px 20px;background:#fcf5f6;border:1px solid var(--line);border-radius:12px}
 .policy-acknowledgement{display:flex;align-items:flex-start;gap:10px;min-height:44px;padding:12px 0;font-size:12px;font-weight:400;line-height:1.7}
@@ -45,6 +46,30 @@
 .checkout-actions .purchase{min-width:0;padding:12px 10px}
 .checkout-actions .checkout-icon{width:48px;height:100%;min-height:48px;padding:0}
 .checkout-icon svg{width:21px;height:21px}
+.person-label{display:flex;align-items:center;gap:8px}
+.person-label svg{width:24px;height:24px;flex:none;color:var(--accent)}
+.wedding-time{border:0;margin:0;padding:0;min-width:0}
+.wedding-time legend{font-size:13px;font-weight:600;margin-bottom:8px;padding:0}
+.wedding-time-inputs{display:grid;grid-template-columns:1fr 1fr 1.15fr;gap:10px}
+.wedding-time-inputs input,.wedding-time-inputs select{min-width:0;padding:12px 8px}
+.template-chooser{max-width:570px;margin:auto}
+.chooser-intro{text-align:center;margin:0 auto 34px}
+.chooser-intro h1{font:600 clamp(43px,7vw,65px)/1.02 var(--serif);letter-spacing:-.02em;margin:15px 0}
+.chooser-intro h1 em{font-weight:500;color:var(--accent)}
+.chooser-intro>p:last-child{font-size:14px;line-height:1.7;color:var(--muted)}
+.template-options{display:grid;gap:12px}
+.template-option{display:flex;align-items:center;gap:18px;min-height:110px;padding:20px 22px;text-decoration:none;background:#fffdfc;border:1px solid var(--line);border-radius:20px;box-shadow:0 10px 32px #80344b08;transition:border-color .2s,transform .2s,box-shadow .2s}
+.template-option:hover{border-color:#ce9aaa;transform:translateY(-2px);box-shadow:0 14px 35px #80344b12}
+.template-icon{display:grid;place-items:center;flex:none;width:58px;height:58px;border-radius:18px;background:#fcf0f2;color:#a8445d}
+.template-option:nth-child(2) .template-icon{background:#f9f0e9;color:#a77055}
+.template-option:nth-child(3) .template-icon{background:#f3eef5;color:#83647f}
+.template-icon svg{width:27px;height:27px}
+.template-copy{display:grid;gap:5px;flex:1}
+.template-copy strong{font:700 26px/1 var(--serif)}
+.template-copy span{font-size:12px;line-height:1.5;color:var(--muted)}
+.template-arrow{font-size:23px;color:#b98494}
+.chooser-note{text-align:center;color:var(--muted);font-size:12px;line-height:1.6;margin:24px 0 0}
+@media(max-width:540px){.chooser-intro{margin-bottom:26px}.template-option{min-height:96px;padding:16px;gap:14px}.template-icon{width:52px;height:52px;border-radius:16px}}
 .skip-link{position:absolute;left:16px;top:0;z-index:20;padding:12px;background:#fff;transform:translateY(-150%)}
 .skip-link:focus{transform:translateY(0)}
 .gift-body{--ink:#482c35;--muted:#75656a;--accent:#98465e;--line:#e7dcd5;--wish-ink:#84384f;background:#faf6f0;isolation:isolate}
@@ -58,6 +83,33 @@
 .gift-body .gift-shell{width:min(100% - 40px,780px)}
 .gift-body .keepsake{animation:none;display:flex;flex-direction:column;gap:16px;padding:48px 0}
 .gift-body .keepsake h1{color:var(--wish-ink);font-size:clamp(48px,9vw,88px);font-weight:700;line-height:.95;letter-spacing:-.02em;max-width:740px;width:100%;margin:0 auto 16px}
+.universal-wish #wish-hero{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px 8px;background:radial-gradient(ellipse at center,#f6eadb80 0%,transparent 70%)}
+.gift-body.universal-wish .keepsake h1{font:400 clamp(38px,8vw,80px)/1.25 "Great Vibes",var(--serif),cursive;letter-spacing:0;text-wrap:balance;margin:0}
+.wedding-gift #wish-hero{display:none}
+.wish-divider{display:none}
+.universal-wish .wish-divider{display:block}
+.universal-wish.wish-opening #keepsake-wish{animation:wedding-name-fade 1.4s .2s ease both}
+.wedding-hero{min-height:45svh;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:14px;padding:12px 0;background:radial-gradient(ellipse at center,#f6eadb80 0%,transparent 70%)}
+.wedding-kicker{margin:0;color:#9c6f63;font:600 10px/1.5 var(--sans);letter-spacing:2.5px}
+.gift-body .wedding-hero h1{display:flex;flex-direction:column;align-items:center;gap:4px;width:min(100%,500px);margin:0;color:#783c49;font:400 clamp(54px,9vw,86px)/1.2 "Great Vibes",var(--serif),cursive;letter-spacing:0}
+.wedding-name{max-width:100%;text-align:center;overflow-wrap:anywhere}
+.wedding-weds,.wish-divider{width:min(280px,88%);height:auto;overflow:visible}
+.wedding-weds path:not(.wedding-heart-fill),.wish-divider .wish-line{fill:none;stroke:#6b2d37;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:100;animation:wedding-draw var(--draw-duration) var(--draw-delay) linear both}
+.wish-divider .wish-line{stroke:url(#wish-line-gradient)}
+.wedding-weds .wedding-line-start,.wedding-weds .wedding-line-end{stroke:url(#wedding-line-gradient)}
+.wedding-word{fill:#6b2d37;font:600 19px var(--serif);letter-spacing:.25em}
+.wedding-word-reveal{transform-origin:113px 0;animation:wedding-word-write 2.5s .65s linear both}
+.wedding-heart-fill{fill:#f4cbd0;animation:wedding-fill-heart .5s 4.3s ease both}
+.wish-heart-fill{fill:#f4cbd0;animation:wedding-fill-heart .5s 3.3s ease both}
+.wedding-opening .wedding-name{animation:wedding-name-fade 1.4s .2s ease both}
+.wedding-gift .details-grid{grid-template-columns:1fr}
+.wedding-gift .letter-card h1{white-space:normal;overflow-wrap:anywhere;min-width:0}
+@keyframes wedding-draw{from{stroke-dashoffset:100}to{stroke-dashoffset:0}}
+@keyframes wedding-word-write{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes wedding-fill-heart{from{opacity:0}to{opacity:1}}
+@keyframes wedding-name-fade{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.wedding-weds path:not(.wedding-heart-fill),.wedding-heart-fill,.wedding-word-reveal,.wedding-opening .wedding-name{animation:none;stroke-dasharray:none}}
+@media(prefers-reduced-motion:reduce){.wish-divider .wish-line,.wish-heart-fill,.universal-wish.wish-opening #keepsake-wish{animation:none;stroke-dasharray:none}}
 .gift-body .names{color:var(--muted);margin:0 0 16px}
 .stroke-word{display:inline-block;max-width:100%;vertical-align:middle}
 .stroke-word svg{display:block;max-width:100%;height:auto;overflow:visible;fill:none;stroke:var(--wish-ink);stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round}
@@ -103,7 +155,15 @@
 .gift-body .letter-screen{position:relative;isolation:isolate;padding:80px 0 88px}
 .paper-scene,.wish-bloom-scene{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;visibility:hidden}
 .letter-open .paper-scene{visibility:visible}
+.universal-wish .paper-heart,.universal-wish .paper-heart-small,.universal-wish .envelope-heart{display:none}
 .wish-opening:not(.letter-open) .wish-bloom-scene{visibility:visible;animation:wish-art-exit .65s var(--wish-art-delay) ease-out both}
+.gift-body.wedding-gift .keepsake{min-height:100svh;padding:24px 0;gap:10px;justify-content:space-between}
+.gift-body.wedding-gift.gift-preview .keepsake{min-height:calc(100svh - 104px - env(safe-area-inset-bottom,0px))}
+.wedding-gift .letter-invitation{margin:0}
+.wedding-gift .wedding-hero{position:relative;isolation:isolate;width:min(100%,640px);min-height:0;margin:0 auto;padding:10px clamp(8px,2vw,16px) 8px;gap:8px}
+.wedding-gift .wedding-hero::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:radial-gradient(ellipse at center,#f4cbd059 0%,#f4cbd020 45%,transparent 75%);opacity:0;transition:opacity 1.2s ease;pointer-events:none}
+.wedding-gift:not(.wish-opening) .wedding-hero::before{opacity:1}
+@media(prefers-reduced-motion:reduce){.wedding-gift .wedding-hero::before{transition:none}}
 @keyframes wish-art-exit{from{opacity:1;visibility:visible}to{opacity:0;visibility:hidden}}
 .wish-bloom-scene{--bloom-inset:clamp(24px,4vh,48px)}
 .wish-bloom-cluster{position:absolute;width:clamp(140px,min(28vw,32vh),320px);aspect-ratio:1}
@@ -144,3 +204,35 @@
 @media(prefers-reduced-motion:reduce){.heartbeat-icon,.paper-art,.letter-bird-perch .messenger-bird,.letter-bird-perch .bird-wing-near,.letter-bird-perch .bird-wing-far{animation:none}}
 @media(prefers-reduced-motion:reduce){.wish-bloom-cluster img,.wish-bloom-petal{animation:none}}
 @media(prefers-reduced-motion:reduce){.gift-body .letter-card h1,.gift-body .letter-text{transition:none}}
+.gift-body .details-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.gift-body .detail>div,.gift-body .timer div{min-width:0}
+.gift-body .detail-number,.gift-body .soft-copy,.gift-body .names,.gift-body .letter-text{overflow-wrap:anywhere}
+.gift-body .letter-header{min-width:0}
+.gift-body .letter-card{min-width:0;max-width:100%}
+.gift-body .letter-card h1{flex:1 1 0;min-width:0;line-height:1.12;white-space:normal;overflow-wrap:anywhere}
+.gift-body .timer{grid-template-columns:repeat(6,minmax(0,1fr))}
+.gift-body .timer strong{min-width:0;font-size:clamp(20px,4.6vw,42px)}
+.wedding-name{width:100%}
+.gift-body.gift-preview .preview-banner{right:env(safe-area-inset-right,0px);max-width:calc(100% - 16px)}
+.gift-body.gift-preview .preview-actions{flex-wrap:wrap;justify-content:flex-end;max-width:100%}
+.gift-body.gift-preview .preview-banner a{max-width:100%;white-space:normal}
+@media(max-width:760px){.gift-body .details-grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:540px){
+  .gift-body .wedding-hero h1{font-size:clamp(36px,12vw,54px);line-height:1.12}
+  .gift-body .letter-header{gap:12px;margin-bottom:20px}
+  .gift-body .letter-header.is-stacked{flex-direction:column}
+  .gift-body .letter-header.is-stacked h1{flex:auto;width:100%;text-align:center;text-wrap:balance}
+  .gift-body .letter-card h1{font-size:clamp(22px,7vw,34px);line-height:1.15}
+  .gift-body .timer strong{font-size:clamp(16px,5vw,26px)}
+  .gift-body .timer span{font-size:clamp(8px,2.4vw,10px);letter-spacing:0}
+}
+@media(max-width:360px){
+  .creator{width:calc(100% - 24px)}
+  .form-card,.card{padding:18px}
+  .date-inputs,.wedding-time-inputs{gap:6px}
+  .gift-body .gift-shell{width:calc(100% - 24px)}
+  .gift-body .letter-card{padding:22px 18px}
+  .gift-body .detail{padding:14px 16px;gap:12px}
+  .heartbeat-icon,.calendar-icon{width:64px;height:58px}
+  .gift-body .timer{padding:22px 4px}
+}

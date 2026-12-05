@@ -16,11 +16,35 @@
 <body>
   <header class="topbar"><a class="brand" href="/">scanora<span>little moments, lasting gifts</span></a><nav class="top-links" aria-label="Main navigation"><a href="/pricing">Pricing</a><a href="/contact">Contact</a></nav></header>
   <main class="creator">
-    <section class="form-card" id="personalisation" aria-label="Personalise your gift">
+    <section class="template-chooser" id="template-chooser" aria-labelledby="chooser-title">
+      <div class="chooser-intro">
+        <p class="eyebrow">A LITTLE SOMETHING, MADE PERSONAL</p>
+        <h1 id="chooser-title">What would you like to <em>create?</em></h1>
+        <p>Choose what brings you here. We'll help you make it yours.</p>
+      </div>
+      <div class="template-options">
+        <a class="template-option" data-template-code="u" href="/?t=u">
+          <span class="template-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.9a5.5 5.5 0 0 0-7.8 0L12 6l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.3a5.5 5.5 0 0 0 0-7.8Z"/></svg></span>
+          <span class="template-copy"><strong>Wish</strong><span>Make a heartfelt moment to share.</span></span>
+          <span class="template-arrow" aria-hidden="true">→</span>
+        </a>
+        <a class="template-option" data-template-code="w" href="/?t=w">
+          <span class="template-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6M8 16h8"/></svg></span>
+          <span class="template-copy"><strong>Invitation</strong><span>Invite loved ones to your special day.</span></span>
+          <span class="template-arrow" aria-hidden="true">→</span>
+        </a>
+      </div>
+      <p class="chooser-note">Personalise it, preview it, and share it with ease.</p>
+    </section>
+    <section class="form-card" id="personalisation" aria-label="Personalise your gift" hidden>
       <p class="eyebrow">A LITTLE LOVE, MADE FOR THEM</p>
       <form id="create-form">
         <div class="creator-fields">
-          <label>A wish for your love<input name="wish" maxlength="120" required placeholder="e.g. I love you, today and always."></label>
+          <label>A wish for your love<input name="wish" maxlength="120" required placeholder="e.g. Happy Anniversary Ram &amp; Satya, Happy Birthday Priya"></label>
+          <div class="wedding-names-fields creator-fields" id="wedding-names-fields" hidden>
+            <label><span class="person-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3"/><path d="M5 20c0-3.5 2.5-6 7-6s7 2.5 7 6M9 15l3 3 3-3M12 18v2"/></svg>Groom's name</span><input name="partner2" maxlength="40" autocomplete="off" disabled></label>
+            <label><span class="person-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3"/><path d="M6 20c0-3.5 2-6 6-6s6 2.5 6 6M7 11C6 7 8 3 12 3s6 4 5 8M5 18c-1-3 0-7 2-10M19 18c1-3 0-7-2-10"/></svg>Bride's name</span><input name="partner1" maxlength="40" autocomplete="off" disabled></label>
+          </div>
           <fieldset class="date-fields">
             <legend>Your special date</legend>
             <div class="date-inputs">
@@ -30,14 +54,14 @@
             </div>
           </fieldset>
           <fieldset class="letter-choice">
-            <legend>Would you like to write a love letter?</legend>
+            <legend>Would you like to write a personal letter?</legend>
             <div class="letter-options">
               <label><input type="radio" name="letterChoice" value="default" checked> No</label>
               <label><input type="radio" name="letterChoice" value="personal"> Yes</label>
             </div>
           </fieldset>
-          <p class="hint">If you choose No or leave it blank, we'll include a love letter for you.</p>
-          <div id="letter-editor" hidden><label>Your letter<textarea name="letter" maxlength="500" disabled placeholder="A few words from your heart..."></textarea></label><p class="hint" id="letter-count">0 / 500 characters</p></div>
+          <p class="hint">We'll include a letter for you</p>
+          <div id="letter-editor" hidden><label>Your letter<textarea name="letter" maxlength="500" disabled placeholder="Write a few words to share..."></textarea></label><p class="hint" id="letter-count">0 / 500 characters</p></div>
         </div>
         <button class="primary" id="preview-submit" type="submit">See my personalized preview <span aria-hidden="true">→</span></button>
         <p class="hint">Preview for free. Unlock one gift for ₹49 total, with no subscription. <a href="/pricing">What's included?</a></p>
@@ -80,7 +104,7 @@
     <nav aria-label="Business and policies">
       <a href="/about">About</a><a href="/pricing">Pricing</a><a href="/privacy">Privacy</a><a href="/terms">Terms &amp; Conditions</a><a href="/refunds">Cancellation &amp; Refunds</a><a href="/delivery">Digital Delivery</a><a href="/contact">Contact</a>
     </nav>
-    <p>Operated by Vanumu Lakshmi Sai Ram, India &middot; <a href="mailto:scanora.gifts@gmail.com">scanora.gifts@gmail.com</a></p>
+    <p>Operated by Ram Vanumu, India &middot; <a href="mailto:scanora.gifts@gmail.com">scanora.gifts@gmail.com</a></p>
   </footer>
   <noscript><p class="error">Please enable JavaScript to create your keepsake.</p></noscript>
 </body>

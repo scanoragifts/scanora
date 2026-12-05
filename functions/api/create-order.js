@@ -1,4 +1,4 @@
-const allowedTemplates = new Set(["gift", "bakery", "wedding", "business"]);
+const allowedTemplates = new Set(["gift", "wedding"]);
 const json = (body, status = 200) => new Response(JSON.stringify(body), {
   status,
   headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }

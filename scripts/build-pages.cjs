@@ -10,9 +10,16 @@ const fontVersion = "v5.3.0";
 const fontCss = fs.readFileSync(path.join(root, "public", "direct", "fonts.css"), "utf8");
 
 fs.copyFileSync(path.join(root, "server", "cloudflare-headers.txt"), path.join(output, "_headers"));
+for (const filename of ["fonts.css", "style.css"]) {
+  fs.copyFileSync(path.join(root, "public", "direct", filename), path.join(output, filename));
+}
 
 const fontDir = path.join(output, "fonts", fontVersion);
 fs.mkdirSync(fontDir, { recursive: true });
+fs.copyFileSync(
+  path.join(root, "node_modules", "@fontsource", "great-vibes", "LICENSE"),
+  path.join(fontDir, "great-vibes-license.txt")
+);
 for (const match of fontCss.matchAll(/url\(\/fonts\/v5\.3\.0\/([^)]+)\)/g)) {
   const filename = match[1];
   if (!/^(?:dm-sans|cormorant-garamond)-[a-z-]+-wght-(?:normal|italic)\.woff2$/.test(filename)) {

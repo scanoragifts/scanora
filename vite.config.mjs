@@ -2,9 +2,11 @@ import { createReadStream } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig, loadEnv } from "vite";
+import policyPages from "./server/direct-pages.cjs";
 
 const projectRoot = path.dirname(fileURLToPath(import.meta.url));
 const directRoot = path.join(projectRoot, "public", "direct");
+const { pageRoutes, renderPage } = policyPages;
 const pageFunctions = {
   "/api/create-order": path.join(projectRoot, "functions", "api", "create-order.js"),
   "/api/complete": path.join(projectRoot, "functions", "api", "complete.js")
@@ -31,6 +33,25 @@ function pagesDevMiddleware(env) {
           url = new URL(req.url || "/", "http://localhost");
         } catch {
           next();
+          return;
+        }
+
+        const policyRoute = url.pathname.replace(/\/$/, "");
+        if (pageRoutes.includes(policyRoute)) {
+          if (!["GET", "HEAD"].includes(req.method)) {
+            res.statusCode = 405;
+            res.setHeader("Allow", "GET, HEAD");
+            res.end("Method not allowed.");
+            return;
+          }
+          if (url.pathname !== policyRoute) {
+            res.statusCode = 301;
+            res.setHeader("Location", `${policyRoute}${url.search}`);
+            res.end();
+            return;
+          }
+          res.setHeader("Content-Type", "text/html; charset=utf-8");
+          res.end(req.method === "HEAD" ? undefined : renderPage(policyRoute));
           return;
         }
 

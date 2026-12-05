@@ -7,7 +7,8 @@ const unlockedStorageKey = "scanora-unlocked-v2";
 let interval;
 let activePreviewGift;
 let originalPreviewAction;
-const defaultLetter = "My love,\n\nEven the simplest moments feel special with you. Your smile brings me comfort, and being with you feels like home.\n\nThank you for being my favorite person, my safe place, and the sweetest part of my days.\n\nI love you, today and always.";
+const defaultLetter = "Life is made brighter by people like you, and today felt like the perfect moment to remind you how much you mean.\n\nThank you for the smiles, the memories, and the little moments that make life so much more special. They are worth holding close, today and for all the days to come.\n\nWherever life takes you, may you always find joy, kindness, and a reason to smile.";
+const weddingLetter = "With the blessings of our families and the love of those closest to us, we are beginning a beautiful new chapter together.\n\nYour presence would make this day even more meaningful. Please join us as we celebrate our wedding, share joyful moments, and make memories to cherish for years to come.\n\nWe look forward to celebrating with you and your family.";
 function appendAction(parent, label, href, download = "") {
   const link = document.createElement("a");
   link.className = "secondary";
@@ -28,8 +29,14 @@ function safeHttpsUrl(value, hosts = []) {
     return url.href;
   } catch { return ""; }
 }
-function vcardValue(value) {
-  return String(value || "").replace(/\\/g, "\\\\").replace(/\r?\n/g, "\\n").replace(/([,;])/g, "\\$1");
+function weddingMapUrl(value) {
+  const safe = safeHttpsUrl(value, ["maps.app.goo.gl", "maps.google.com", "google.com", "google.co.in"]);
+  if (!safe) return "";
+  const url = new URL(safe);
+  if ((url.hostname === "google.com" || url.hostname === "www.google.com" ||
+       url.hostname === "google.co.in" || url.hostname === "www.google.co.in") &&
+      !/^\/maps(?:\/|$)/.test(url.pathname)) return "";
+  return safe;
 }
 function previewGiftToken(url) {
   try {
@@ -133,7 +140,15 @@ async function refreshPreviewRecovery() {
   setPreviewRecovery(await findUnlockedForPreview(activePreviewGift));
 }
 function showWedding(gift) {
-  document.querySelector(".mini-star").textContent = "A DAY TO CELEBRATE";
+  document.body.classList.add("wedding-gift");
+  document.querySelector(".mini-star").hidden = true;
+  el("keepsake-wish").hidden = true;
+  el("names").hidden = true;
+  el("wedding-hero").hidden = false;
+  el("wedding-bride").textContent = gift.partner1;
+  el("wedding-groom").textContent = gift.partner2;
+  el("wedding-title").setAttribute("aria-label", `${gift.partner2} weds ${gift.partner1}`);
+  el("keepsake").setAttribute("aria-labelledby", "wedding-title");
   document.querySelector(".heartbeat-panel").hidden = true;
   el("open-letter").setAttribute("aria-label", "Open your wedding note");
   el("open-letter").querySelector(".reveal-label").firstChild.textContent = "A note for our guests ";
@@ -148,300 +163,166 @@ function showWedding(gift) {
   el("remaining").textContent = gift.time;
   el("progress").parentElement.hidden = true;
   const venue = document.querySelectorAll(".details-grid .detail")[1].querySelector("div");
-  const mapUrl = safeHttpsUrl(gift.mapUrl) || window.ScanoraGiftCodec.mapUrl(gift.venue);
+  if (!/^https?:\/\//i.test(gift.venue.trim())) {
+    const address = document.createElement("p");
+    address.className = "soft-copy";
+    address.textContent = gift.venue;
+    venue.append(address);
+  }
+  const mapUrl = weddingMapUrl(gift.venue) || safeHttpsUrl(gift.mapUrl) || window.ScanoraGiftCodec.mapUrl(gift.venue);
   appendAction(venue, "Open venue map", mapUrl);
-  el("letter-heading").textContent = "With love, " + [gift.partner1, gift.partner2].join(" & ");
+  el("letter-heading").textContent = "With love, " + [gift.partner2, gift.partner1].join(" & ");
 }
-function showBusiness(gift) {
-  document.querySelector(".mini-star").textContent = "A BUSINESS CARD, BEAUTIFULLY SHARED";
-  document.querySelector(".wish-bloom-scene").hidden = true;
-  document.querySelector(".paper-scene").hidden = true;
-  document.querySelector(".timer").hidden = true;
-  el("timer-label").hidden = true;
-  el("letter-heading").textContent = "";
-  el("letter-text").textContent = "";
-  document.querySelector(".letter-invitation").hidden = true;
-  const panels = document.querySelectorAll(".details-grid .detail");
-  const contactPanel = panels[0];
-  const mapPanel = panels[1];
-  for (const panel of panels) panel.querySelector("img").hidden = true;
-  const contactContent = contactPanel.querySelector("div");
-  contactContent.replaceChildren();
-  const contactTitle = document.createElement("h2");
-  contactTitle.className = "eyebrow";
-  contactTitle.textContent = "CONTACT";
-  const contactDescription = document.createElement("p");
-  contactDescription.className = "soft-copy";
-  contactDescription.textContent = [gift.company, gift.role].filter(Boolean).join(" · ") || gift.wish;
-  contactContent.append(contactTitle, contactDescription);
-  const vcard = [
-    "BEGIN:VCARD", "VERSION:3.0", `FN:${vcardValue(gift.wish)}`,
-    gift.company ? `ORG:${vcardValue(gift.company)}` : "",
-    gift.role ? `TITLE:${vcardValue(gift.role)}` : "",
-    `TEL;TYPE=CELL:+${vcardValue(gift.phone)}`,
-    gift.email ? `EMAIL:${vcardValue(gift.email)}` : "",
-    gift.website ? `URL:${vcardValue(gift.website)}` : "", "END:VCARD", ""
-  ].filter(Boolean).join("\r\n");
-  const filename = `${gift.wish.replace(/[^\p{L}\p{N}-]+/gu, "-") || "contact"}.vcf`;
-  const file = new Blob([vcard], { type: "text/vcard;charset=utf-8" });
-  const fileUrl = URL.createObjectURL(file);
-  const saveContact = appendAction(contactContent, "Save contact", fileUrl, filename);
-  const shareFile = typeof File === "function" ? new File([file], filename, { type: "text/vcard" }) : null;
-  let nativeFileShare = Boolean(shareFile && navigator.share && navigator.canShare?.({ files: [shareFile] }));
-  if (nativeFileShare) {
-    saveContact.addEventListener("click", async (event) => {
-      if (!nativeFileShare) return;
-      event.preventDefault();
-      try { await navigator.share({ files: [shareFile], title: "Save contact" }); }
-      catch (error) {
-        if (error.name === "AbortError") return;
-        console.error("Could not share the contact file:", error);
-        nativeFileShare = false;
-        saveContact.textContent = "Download contact";
-      }
-    });
-  }
-  const phone = document.createElement("a");
-  phone.href = `tel:+${gift.phone}`;
-  phone.className = "secondary";
-  phone.textContent = "Call";
-  contactContent.append(phone);
-  if (gift.email) {
-    const email = document.createElement("a");
-    email.href = `mailto:${gift.email}`;
-    email.className = "secondary";
-    email.textContent = "Email";
-    contactContent.append(email);
-  }
-  const links = [
-    ["Website", safeHttpsUrl(gift.website)],
-    ["Instagram", safeHttpsUrl(gift.instagram, ["instagram.com"])],
-    ["Facebook", safeHttpsUrl(gift.facebook, ["facebook.com"])],
-    ["LinkedIn", safeHttpsUrl(gift.linkedin, ["linkedin.com"])]
+function revealCelebration(motion, hero) {
+  if (motion.matches || typeof hero.animate !== "function") return;
+  document.body.style.setProperty("--wish-art-delay", "5000ms");
+  document.body.classList.add("wish-opening", "wedding-opening");
+  const details = [...document.querySelectorAll(".timer-label, .timer, .details-grid, .letter-invitation")];
+  const bounds = hero.getBoundingClientRect();
+  const centerOffset = (window.innerHeight - bounds.height) / 2 - bounds.top;
+  const animations = [
+    hero.animate([
+      { transform: `translateY(${centerOffset}px)` },
+      { transform: "translateY(0)" }
+    ], { delay: 5000, duration: 1000, easing: "cubic-bezier(.22,.61,.36,1)", fill: "both" })
   ];
-  for (const [label, href] of links) if (href) appendAction(contactContent, label, href);
-  const mapContent = mapPanel.querySelector("div");
-  mapContent.replaceChildren();
-  const mapTitle = document.createElement("h2");
-  mapTitle.className = "eyebrow";
-  mapTitle.textContent = "FIND US";
-  const mapText = document.createElement("p");
-  mapText.className = "soft-copy";
-  mapText.textContent = gift.location || "Open this business location in Google Maps";
-  mapContent.append(mapTitle, mapText);
-  if (gift.location) appendAction(mapContent, "Open in Google Maps",
-    safeHttpsUrl(gift.mapUrl) || window.ScanoraGiftCodec.mapUrl(gift.location));
-  el("letter-screen").hidden = true;
-  window.addEventListener("pagehide", () => URL.revokeObjectURL(fileUrl), { once: true });
-}
-function revealKeepsake(wish, strokeFont) {
-  const heading = el("keepsake-wish");
-  const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
-  if (motion.matches || typeof heading.animate !== "function") return;
-
-  const pieces = wish.split(/(\s+)/u);
-  const words = pieces.filter((piece) => piece && !/^\s+$/u.test(piece));
-  const totalCharacters = words.reduce((sum, word) => sum + Array.from(word).length, 0);
-  const writingDuration = Math.max(1800, Math.min(6500, totalCharacters * 115));
-  const direction = getComputedStyle(heading).direction === "rtl" ? -1 : 1;
-  const elements = [...document.querySelectorAll(".mini-star, #names, .timer-label, .timer, .details-grid .detail, .letter-invitation")]
-    .filter((element) => !element.hidden);
-  const animations = [];
-  const strokes = [];
-  const svgNamespace = "http://www.w3.org/2000/svg";
-  heading.setAttribute("aria-label", wish);
-  heading.replaceChildren();
-  for (const piece of pieces) {
-    if (!piece) continue;
-    if (/^\s+$/u.test(piece)) {
-      heading.append(document.createTextNode(piece));
-      continue;
-    }
-    const characters = Array.from(piece);
-    const glyphs = strokeFont && characters.map((character) => strokeFont.chars[character.codePointAt(0) - 33]);
-    if (glyphs && glyphs.every((glyph) => glyph && typeof glyph.d === "string" && Number.isFinite(glyph.o))) {
-      const word = document.createElement("span");
-      word.className = "stroke-word";
-      word.setAttribute("aria-hidden", "true");
-      const svg = document.createElementNS(svgNamespace, "svg");
-      word.append(svg);
-      heading.append(word);
-      let x = 0;
-      let inkRight = -Infinity;
-      glyphs.forEach((glyph) => {
-        const group = document.createElementNS(svgNamespace, "g");
-        svg.append(group);
-        for (const pathData of glyph.d.match(/M[^M]+/g) || []) {
-          const path = document.createElementNS(svgNamespace, "path");
-          path.setAttribute("d", pathData);
-          group.append(path);
-          strokes.push({ element: path, kind: "path" });
-        }
-        const bounds = group.getBBox();
-        // Include room for the stroke thickness, not just the glyph's advance.
-        const offset = Math.max(x, inkRight + 2.5 - bounds.x);
-        group.setAttribute("transform", `translate(${offset} 0)`);
-        inkRight = offset + bounds.x + bounds.width;
-        x = offset + glyph.o * 1.68;
-      });
-      const bounds = svg.getBBox();
-      const left = Math.min(0, bounds.x) - 2;
-      const width = Math.max(x, inkRight) + 2 - left;
-      const bottom = bounds.y + bounds.height + 2;
-      svg.setAttribute("viewBox", `${left} ${bounds.y - 2} ${width} ${bounds.height + 4}`);
-      svg.style.width = `${width / 40}em`;
-      word.style.verticalAlign = `${(22 - bottom) / 40}em`;
-    } else {
-      const word = document.createElement("span");
-      word.className = "ink-word";
-      word.setAttribute("aria-hidden", "true");
-      word.textContent = piece;
-      heading.append(word);
-      strokes.push({ element: word, kind: "text", weight: characters.length * 22 });
-    }
-  }
-  const totalWeight = strokes.reduce((sum, stroke) => {
-    if (stroke.kind === "path") stroke.weight = stroke.element.getTotalLength();
-    return sum + stroke.weight;
-  }, 0);
-  let written = 0;
-  for (const stroke of strokes) {
-    const delay = writingDuration * written / totalWeight;
-    const duration = writingDuration * stroke.weight / totalWeight;
-    if (stroke.kind === "path") {
-      stroke.element.style.strokeDasharray = `${stroke.weight}`;
-      animations.push(stroke.element.animate([
-        { strokeDashoffset: stroke.weight },
-        { strokeDashoffset: 0 }
-      ], { delay, duration, easing: "linear", fill: "both" }));
-    } else {
-      animations.push(stroke.element.animate([
-        { backgroundPosition: direction === 1 ? "100% 0" : "0% 0" },
-        { backgroundPosition: direction === 1 ? "0% 0" : "100% 0" }
-      ], { delay, duration, easing: "linear", fill: "both" }));
-    }
-    written += stroke.weight;
-  }
-  const rect = heading.getBoundingClientRect();
-  const centerOffset = (window.innerHeight - rect.height) / 2 - rect.top;
-  const moveStart = writingDuration + 700;
-  document.body.style.setProperty("--wish-art-delay", `${moveStart}ms`);
-  document.body.classList.add("wish-opening");
-  const finishWishBackground = () => {
-    document.body.classList.remove("wish-opening");
-    document.body.style.removeProperty("--wish-art-delay");
-  };
-  animations.push(heading.animate([
-    { transform: `translateY(${centerOffset}px)` },
-    { transform: "translateY(0)" }
-  ], { delay: moveStart, duration: 1050, easing: "cubic-bezier(.22,.61,.36,1)", fill: "both" }));
-  elements.forEach((element, index) => {
+  details.forEach((element, index) => {
     element.inert = true;
     animations.push(element.animate([
       { opacity: 0, transform: "translateY(14px)" },
       { opacity: 1, transform: "translateY(0)" }
-    ], { delay: moveStart + 650 + index * 130, duration: 700, easing: "ease-out", fill: "both" }));
+    ], { delay: 5900 + index * 120, duration: 650, easing: "ease-out", fill: "both" }));
   });
   const finishForReducedMotion = () => {
-    if (motion.matches) {
-      finishWishBackground();
-      animations.forEach((animation) => animation.finish());
-    }
+    if (motion.matches) animations.forEach((animation) => animation.finish());
   };
   motion.addEventListener("change", finishForReducedMotion);
-  Promise.all(animations.map((animation) => animation.finished)).then(() => {
-    strokes.forEach((stroke) => {
-      if (stroke.kind === "path") {
-        stroke.element.style.strokeDasharray = "none";
-      } else {
-        stroke.element.style.color = "inherit";
-        stroke.element.style.backgroundImage = "none";
-      }
-    });
-    elements.forEach((element) => { element.inert = false; });
+  Promise.all(animations.map((animation) => animation.finished)).catch((error) => {
+    console.error("Could not complete the celebration opening animation:", error);
+  }).finally(() => {
+    motion.removeEventListener("change", finishForReducedMotion);
+    document.body.classList.remove("wish-opening", "wedding-opening");
+    document.body.style.removeProperty("--wish-art-delay");
+    details.forEach((element) => { element.inert = false; });
     animations.forEach((animation) => animation.cancel());
-    finishWishBackground();
-    motion.removeEventListener("change", finishForReducedMotion);
-  }).catch((error) => {
-    console.error("Could not complete the opening animation:", error);
-    heading.textContent = wish;
-    heading.removeAttribute("aria-label");
-    elements.forEach((element) => { element.inert = false; });
-    finishWishBackground();
-    motion.removeEventListener("change", finishForReducedMotion);
   });
 }
+function fitCompactText(element, minimumSize) {
+  if (!element.getClientRects().length || !element.clientWidth) return;
+  element.style.removeProperty("font-size");
+  element.style.whiteSpace = "nowrap";
+  const preferredSize = parseFloat(getComputedStyle(element).fontSize);
+  const availableWidth = Math.max(1, element.clientWidth - 2);
+  if (element.scrollWidth > availableWidth) {
+    element.style.fontSize = `${Math.max(minimumSize, Math.floor(preferredSize * availableWidth / element.scrollWidth))}px`;
+  }
+  // Only wrap exceptionally long text when further shrinking would hurt readability.
+  element.style.whiteSpace = element.scrollWidth > element.clientWidth ? "normal" : "nowrap";
+}
+function fitLetterHeading() {
+  const heading = el("letter-heading");
+  if (!heading.getClientRects().length || !heading.clientWidth) return;
+  const header = heading.closest(".letter-header");
+  header.classList.remove("is-stacked");
+  heading.style.removeProperty("font-size");
+  heading.style.whiteSpace = "normal";
+  if (window.matchMedia("(max-width: 540px)").matches &&
+      heading.getBoundingClientRect().height > parseFloat(getComputedStyle(heading).lineHeight) * 3 + 1) {
+    header.classList.add("is-stacked");
+  }
+  let size = parseFloat(getComputedStyle(heading).fontSize);
+  while (size > 20 && heading.getBoundingClientRect().height > parseFloat(getComputedStyle(heading).lineHeight) * 3 + 1) {
+    size = Math.max(20, size - 1);
+    heading.style.fontSize = `${size}px`;
+  }
+}
 async function display(gift, preview) {
+  if (!["gift", "wedding"].includes(gift?.template)) {
+    throw new Error("This template is no longer available. Please choose Wish or Invitation.");
+  }
   const calendar = window.GiftCalendar;
   const timezone = "Asia/Kolkata";
-  const isBusiness = gift.template === "business";
   const isWedding = gift.template === "wedding";
-  const start = isBusiness ? null : calendar.startTimestamp(gift.date, isWedding ? gift.time : null, timezone);
+  document.body.classList.toggle("universal-wish", !isWedding);
+  const start = calendar.startTimestamp(gift.date, isWedding ? gift.time : null, timezone);
   el("keepsake-wish").textContent = gift.wish;
   const displayName = gift.name || gift.names?.join(" & ") ||
-    (isBusiness ? [gift.company, gift.role].filter(Boolean).join(" · ") : isWedding
-      ? `${gift.partner1} & ${gift.partner2}` : `${gift.recipient} & ${gift.sender}`);
+    (isWedding
+      ? `${gift.partner1} & ${gift.partner2}` : [gift.recipient, gift.sender].filter(Boolean).join(" & "));
   if (displayName) {
     el("names").textContent = displayName;
     el("names").hidden = false;
   }
-  el("letter-text").textContent = gift.letter || (isWedding
-    ? `We would be delighted to celebrate this special day with you.\n\n${gift.venue}` : isBusiness ? "" : defaultLetter);
+  el("letter-text").textContent = gift.letter || (isWedding ? weddingLetter : defaultLetter);
   if (isWedding) showWedding(gift);
-  if (isBusiness) showBusiness(gift);
-  if (!isBusiness) el("heartbeats").title = "Estimated at 72 beats per minute for one heart. Not a medical measurement.";
+  el("heartbeats").title = "Estimated at 72 beats per minute for one heart. Not a medical measurement.";
   el("preview-banner").hidden = !preview;
   document.body.classList.toggle("gift-preview", preview);
   function tick() {
-    if (isBusiness) return;
     const now = new Date();
     const future = start > now;
     const elapsed = future ? calendar.duration(now, start, timezone) : calendar.duration(start, now, timezone);
-    for (const [unit, value] of Object.entries(elapsed)) el(unit).textContent = ["hours", "minutes", "seconds"].includes(unit) ? String(value).padStart(2, "0") : value;
+    for (const [unit, value] of Object.entries(elapsed)) {
+      el(unit).textContent = ["hours", "minutes", "seconds"].includes(unit) ? String(value).padStart(2, "0") : value;
+      fitCompactText(el(unit), 12);
+    }
     if (isWedding) {
       el("timer-label").textContent = future ? "COUNTING DOWN TO OUR WEDDING" : "OUR WEDDING DAY";
       el("next-label").textContent = future ? "WEDDING DAY" : "WE CELEBRATED";
       el("next-date").textContent = new Intl.DateTimeFormat("en-IN", {
         timeZone: timezone, day: "numeric", month: "long", year: "numeric"
       }).format(start);
-      el("remaining").textContent = future ? `Ceremony at ${gift.time}` : `The celebration began at ${gift.time}`;
+      const time = new Intl.DateTimeFormat("en-IN", {
+        timeZone: timezone, hour: "numeric", minute: "2-digit", hour12: true
+      }).format(start);
+      el("remaining").textContent = future ? `Ceremony at ${time}` : `The celebration began at ${time}`;
       return;
     }
-    el("timer-label").textContent = future ? "Counting down to our special day..." : "Since a day close to our hearts...";
+    el("timer-label").textContent = future ? "Counting down to a day worth remembering..." : "Every moment since a day to remember...";
     if (!isWedding) {
       el("heartbeat-label").textContent = future ? "HEARTBEATS TO COME" : "IT'S BEEN ABOUT";
       el("heartbeats").textContent = new Intl.NumberFormat("en-IN").format(calendar.heartbeatCount(start, now, 1, 72));
       el("heartbeat-word").hidden = future;
-      el("heartbeat-context").textContent = future ? "The count begins on our special day." : " since our special day.";
+      el("heartbeat-context").textContent = future ? "A day worth remembering is on its way." : " since a day worth remembering.";
     }
     const next = calendar.anniversary(start, now, timezone);
-    el("next-label").textContent = future ? "A DAY TO LOOK FORWARD TO" : next.today ? "OUR SPECIAL DAY" : "OUR NEXT SPECIAL DAY";
+    el("next-label").textContent = future ? "A DAY TO LOOK FORWARD TO" : next.today ? "A DAY WORTH CELEBRATING" : "UNTIL THIS DAY RETURNS";
     el("next-date").textContent = new Intl.DateTimeFormat("en-IN", { timeZone: timezone, day: "numeric", month: "long", year: "numeric" }).format(next.today ? now : next.date);
     const remaining = calendar.duration(now, next.date, timezone);
     const months = remaining.years * 12 + remaining.months;
-    el("remaining").textContent = next.today || next.date.getTime() === now.getTime() ? "Our day is here!" : months || remaining.days
+    el("remaining").textContent = next.today || next.date.getTime() === now.getTime() ? "A day to cherish!" : months || remaining.days
       ? `In ${months} ${months === 1 ? "month" : "months"}, ${remaining.days} ${remaining.days === 1 ? "day" : "days"}` : "Less than a day to go";
     el("progress").style.width = `${next.today ? 100 : Math.floor(next.progress)}%`;
   }
   tick();
-  if (!isBusiness) interval = setInterval(tick, 1000);
+  interval = setInterval(tick, 1000);
   el("keepsake-wish").tabIndex = -1;
   el("letter-heading").tabIndex = -1;
   el("keepsake").hidden = false;
   const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
-  let strokeFont;
-  if (!motion.matches) {
-    try {
-      const response = await fetch(new URL("./assets/hershey-cursive.json", import.meta.url));
-      if (!response.ok) throw new Error(`Font request failed (${response.status}).`);
-      strokeFont = await response.json();
-      if (!Array.isArray(strokeFont.chars)) throw new Error("Stroke font data is invalid.");
-    } catch (error) {
-      console.warn("Stroke font unavailable; using the text reveal instead:", error);
-    }
-  }
+  try { await document.fonts.load('400 64px "Great Vibes"', isWedding ? `${gift.partner1} ${gift.partner2}` : gift.wish); }
+  catch (error) { console.warn("Could not load the calligraphy font; using the fallback font:", error); }
   await document.fonts.ready;
   el("gift").hidden = false;
+  const fitText = () => {
+    document.querySelectorAll(".wedding-name").forEach((name) => fitCompactText(name, 18));
+    fitLetterHeading();
+    document.querySelectorAll(".timer strong").forEach((value) => fitCompactText(value, 12));
+  };
+  const fittedWidths = new WeakMap();
+  const textResize = new ResizeObserver((entries) => {
+    let changed = false;
+    entries.forEach((entry) => {
+      const width = entry.contentRect.width;
+      if (fittedWidths.get(entry.target) !== width) changed = true;
+      fittedWidths.set(entry.target, width);
+    });
+    if (changed) fitText();
+  });
+  textResize.observe(el("gift"));
+  textResize.observe(document.querySelector(".letter-header"));
+  if (isWedding) textResize.observe(el("wedding-title"));
+  fitText();
   const button = el("open-letter");
   const bird = button.querySelector(".messenger-bird");
   const letterScreen = el("letter-screen");
@@ -460,6 +341,7 @@ async function display(gift, preview) {
     el("keepsake").hidden = letter;
     letterScreen.hidden = !letter;
     document.body.classList.toggle("letter-open", letter);
+    fitText();
   }
   function showStaticScreen(letter, focus = true) {
     if (letter && !perch.firstChild) perch.append(bird.cloneNode(true));
@@ -468,10 +350,12 @@ async function display(gift, preview) {
     if (focus) (letter ? el("letter-heading") : button).focus({ preventScroll: true });
     window.scrollTo(0, 0);
   }
-  const initialLetter = !isBusiness && history.state?.scanoraScreen === "letter";
+  const initialLetter = history.state?.scanoraScreen === "letter";
   history.replaceState({ ...history.state, scanoraScreen: initialLetter ? "letter" : "keepsake" }, "");
   showStaticScreen(initialLetter, false);
-  if (!initialLetter) revealKeepsake(gift.wish, strokeFont);
+  if (!initialLetter) {
+    revealCelebration(motion, el(isWedding ? "wedding-hero" : "wish-hero"));
+  }
   window.addEventListener("popstate", (event) => {
     if (cancelOpening) cancelOpening();
     showStaticScreen(event.state?.scanoraScreen === "letter");
@@ -579,6 +463,10 @@ async function start() {
   const preview = location.pathname === "/preview";
   let gift;
   if (preview) {
+    const templateCode = new URLSearchParams(location.search).get("t");
+    if (["u", "w"].includes(templateCode)) {
+      el("preview-unlock").href = `/?t=${templateCode}#purchase`;
+    }
     const data = window.sessionStorage.getItem(previewStorageKey);
     if (!data) throw new Error("No preview found. Return to the form to create your gift.");
     gift = JSON.parse(data);
@@ -587,7 +475,7 @@ async function start() {
   } else {
     const token = new URLSearchParams(location.search).get("g") || decodeURIComponent(location.hash.slice(1));
     if (!token) throw new Error("This gift link is incomplete.");
-    if (token.startsWith(window.ScanoraGiftCodec.prefix)) {
+    if (token.startsWith(window.ScanoraGiftCodec.prefix) || token.startsWith("b1.")) {
       gift = await window.ScanoraGiftCodec.decode(token);
     } else {
       throw new Error("This gift link uses a legacy format that is no longer supported.");

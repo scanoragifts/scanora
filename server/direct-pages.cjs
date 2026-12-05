@@ -11,7 +11,7 @@ const links = [
   ["/contact", "Contact"]
 ];
 const contact = `<address class="business-address">
-  <strong>Vanumu Lakshmi Sai Ram</strong><br>
+  <strong>Ram Vanumu</strong><br>
   Operator of Scanora<br>
   1-79, Valasapakala, Kakinada, Andhra Pradesh, India<br>
   Email: <a href="mailto:scanora.gifts@gmail.com">scanora.gifts@gmail.com</a><br>
@@ -21,14 +21,14 @@ const pages = {
   "/about": {
     title: "Little moments, lasting gifts.",
     label: "About Scanora",
-    content: `<p class="policy-lead">Thoughtful digital pages for gift shops, bakeries, wedding invitations and visiting-card printers.</p>
+    content: `<p class="policy-lead">Thoughtful digital Wish keepsakes and Wedding Invitations.</p>
       <h2>What we offer</h2>
-      <p>Scanora offers romantic keepsakes for gift shops and bakeries, wedding invitation pages with venue maps, and digital business pages with contact saving and optional social/map links. A one-time purchase unlocks a shareable page link. It is a digital experience, not a physical product or medical service.</p>
+      <p>Scanora offers personalised Wish keepsakes and Wedding Invitation pages with venue maps. A one-time purchase unlocks a shareable page link. It is a digital experience, not a physical product or medical service.</p>
       <h2>Who operates Scanora</h2>
-      <p>Scanora is independently operated by Vanumu Lakshmi Sai Ram in Kakinada, Andhra Pradesh, India. The operator is responsible for customer support, delivery concerns and refund requests.</p>
+      <p>Scanora is independently operated by Ram Vanumu in Kakinada, Andhra Pradesh, India. The operator is responsible for customer support, delivery concerns and refund requests.</p>
       ${contact}
       <h2>Preview before you purchase</h2>
-      <p>You can view your page for free before deciding to pay. Review names, dates, venue/contact details, message and appearance carefully. Romantic keepsakes include a default heartfelt message when no personal letter is selected.</p>
+      <p>You can view your page for free before deciding to pay. Review names, dates, venue details, message and appearance carefully. Wish keepsakes include a default heartfelt message when no personal letter is selected.</p>
       <p><a href="/pricing">See exactly what the price includes</a> or <a href="/contact">contact us</a> with questions.</p>`
   },
   "/pricing": {
@@ -37,9 +37,9 @@ const pages = {
     content: `<p class="policy-price">&#8377;49 <span>INR, total per page</span></p>
       <p class="policy-lead">One-time payment. Applicable taxes included. No subscription, renewal charge or delivery fee.</p>
       <h2>Included in your purchase</h2>
-      <ul><li>Gift shops and bakeries: a personalised keepsake for &#8377;49.</li>
-      <li>Wedding invitation pages and visiting-card pages: &#8377;49.</li>
-      <li>A shareable encrypted link and a WhatsApp sharing option; business pages also include contact saving and optional social/map links.</li>
+      <ul><li>A personalised Wish keepsake for &#8377;49.</li>
+      <li>A Wedding Invitation page with a venue map for &#8377;49.</li>
+      <li>A shareable encrypted link, QR code and a WhatsApp sharing option.</li>
       <li>Access to payment recovery on the original browser while its saved recovery information remains available.</li></ul>
       <h2>Free before payment</h2>
       <p>Personalisation and the complete preview are free. Paying unlocks the gift link for sharing. No account is required. Each additional gift requires a separate purchase.</p>
@@ -57,7 +57,7 @@ const pages = {
     label: "Privacy Policy",
     content: `<p class="policy-lead">This policy explains how Scanora processes gift details, payment references and browser storage. Not having a gift database does not mean no personal information is processed.</p>
       <h2>Who is responsible</h2>
-      <p>Vanumu Lakshmi Sai Ram operates Scanora and is the contact for privacy requests and grievances.</p>
+      <p>Ram Vanumu operates Scanora and is the contact for privacy requests and grievances.</p>
       ${contact}
       <h2>Information we process and why</h2>
       <ul><li><strong>Gift details:</strong> previews and gift pages are rendered in your browser and encoded into the shareable URL; no gift-content database is used. The payment functions receive the selected template name and shop referral code when creating an order, not gift contents. Razorpay receives payment amount and order references, not the gift content. Previously issued links using an older format may not be supported. Do not enter financial details, passwords, health records or other sensitive information.</li>
@@ -65,10 +65,10 @@ const pages = {
       <li><strong>Support correspondence:</strong> information you send by email or phone is used to answer questions, investigate delivery/payment issues, handle grievances and meet applicable obligations.</li>
       <li><strong>Technical information:</strong> requests necessarily expose information such as IP addresses and browser/request metadata to our hosting and security providers.</li></ul>
       <h2>Browser storage, cookies and analytics</h2>
-      <p>Session storage keeps your in-progress form, preview, shop referral and payment recovery details. After successful payment, local and session storage keep your unlocked link when browser storage is available. These browser records are not a cross-device backup.</p>
+      <p>Session storage keeps your in-progress form, preview and shop referral. Payment recovery details, including the encrypted gift token and signed Checkout response when available, are saved in local and session storage. After successful payment verification, local and session storage keep your unlocked link when browser storage is available. These browser records are not a cross-device backup.</p>
       <p>The Scanora application currently uses no advertising trackers or analytics cookies. Razorpay checkout may use its own cookies, storage and fraud-prevention technologies. These are governed by <a href="https://razorpay.com/privacy/" rel="noopener noreferrer">Razorpay's Privacy Policy</a>. Other services you choose, such as WhatsApp, process shared information under their own policies.</p>
       <h2>Gift links are shareable access</h2>
-      <p>Gift contents are encrypted into the URL fragment and decrypted in the recipient's browser; the payment functions do not render gift links or keep a central gift-content database. The encryption key and template code are public, so this is not end-to-end encryption, secret-key encryption or payment-based access control. Technically knowledgeable visitors can inspect or construct compatible links. Payment functions verify the Razorpay order and captured payment but do not validate or store the gift payload. Previously issued links using an older format may not be supported. Links may remain in browser history, screenshots, messages or recipients' devices.</p>
+      <p>Gift contents are encrypted into the URL fragment and decrypted in the recipient's browser; the payment functions do not render gift links or keep a central gift-content database. The encryption key and template code are public, so this is not end-to-end encryption, secret-key encryption or payment-based access control. Technically knowledgeable visitors can inspect or construct compatible links. Payment functions verify the signed Razorpay Checkout response and matching order and payment details but do not validate or store the gift payload. Previously issued links using an older format may not be supported. Links may remain in browser history, screenshots, messages or recipients' devices.</p>
       <p>Do not post a gift link publicly if its contents are private. Individual issued links cannot currently be password-protected, revoked or selectively deleted by Scanora. Deleting browser data does not delete copies shared with others. Contact us if a link exposes information without permission so we can assess available remedies.</p>
       <h2>Service providers and sharing</h2>
       <p>We use hosting/security services, Razorpay for payments, and email/telephone services for support. Relevant information is processed as needed to provide these functions, prevent abuse, resolve disputes or comply with lawful requests. Provider processing may occur outside your location. We do not sell gift content or contact information.</p>
@@ -83,20 +83,20 @@ const pages = {
   "/terms": {
     title: "Clear terms for meaningful gifts.",
     label: "Terms &amp; Conditions",
-    content: `<p class="policy-lead">These terms govern the Scanora website and digital gifts sold by Vanumu Lakshmi Sai Ram, India. Please read them with our <a href="/privacy">Privacy Policy</a>, <a href="/refunds">Refund Policy</a> and <a href="/delivery">Digital Delivery Policy</a>.</p>
+    content: `<p class="policy-lead">These terms govern the Scanora website and digital gifts sold by Ram Vanumu, India. Please read them with our <a href="/privacy">Privacy Policy</a>, <a href="/refunds">Refund Policy</a> and <a href="/delivery">Digital Delivery Policy</a>.</p>
       <h2>1. Eligibility and your order</h2>
       <p>Purchasers must be at least 18 and legally able to enter a contract. You must provide accurate information and have permission to use any personal information or content included in a gift. You accept these terms at checkout before creating a payment order.</p>
       <p>A purchase is for one personalised digital page at &#8377;49 total. There is no physical product, subscription or automatic renewal. See <a href="/pricing">current pricing</a>. Future price changes do not alter an already paid order.</p>
       <h2>2. Personalisation and previews</h2>
-      <p>Review names, spelling, dates, time, venue, contact details, links and preview before paying. Romantic keepsakes include a default message when no personal letter is selected. An issued page is not automatically editable after payment. Contact support about mistakes; defects caused by Scanora remain subject to our refund policy and applicable consumer rights.</p>
+      <p>Review names, spelling, dates, time, venue, message, links and preview before paying. Wish keepsakes include a default message when no personal letter is selected. An issued page is not automatically editable after payment. Contact support about mistakes; defects caused by Scanora remain subject to our refund policy and applicable consumer rights.</p>
       <p>Fonts, animations and layout may vary with device, browser, accessibility preferences and screen size. Reduced-motion settings may remove animation. Appearance differences alone are not a promise of exact pixel matching across devices.</p>
       <h2 id="estimates">3. Heartbeat and date calculations</h2>
       <p><strong>The heartbeat display is an illustration, not a measurement.</strong> It assumes a constant 72 beats per minute for one heart. Actual heart rates vary substantially by individual, age, activity and health. It is not a medical assessment, health record, diagnosis or advice and must not be relied on for health decisions.</p>
-      <p>Timers and anniversaries use your entered calendar date, midnight in Asia/Kolkata, calendar calculations and your device's current clock. An incorrect clock/date, timezone assumptions, browser differences or software defects may affect the figures. Calendar months have different lengths. February 29 anniversaries are treated as February 28 in non-leap years. Future dates show a countdown and zero accrued estimated heartbeats until that date starts.</p>
+      <p>Wish timers and anniversaries use your entered calendar date at midnight in Asia/Kolkata. Wedding countdowns use your entered wedding date and ceremony time in Asia/Kolkata. All calculations depend on your device's current clock. An incorrect clock/date, timezone assumptions, browser differences or software defects may affect the figures. Calendar months have different lengths. February 29 anniversaries are treated as February 28 in non-leap years. Future dates show a countdown and Wish keepsakes show zero accrued estimated heartbeats until that date starts; Wedding Invitations do not display a heartbeat estimate.</p>
       <p>Gift messages, including default wording, are expressive content, not factual claims about a recipient, relationship or future outcome. The service does not promise emotional, relationship, health or other real-world results.</p>
       <h2>4. Payment, delivery and recovery</h2>
-      <p>Razorpay processes UPI payments. We issue a page link only after verifying a matching captured payment; pending or failed payments do not unlock a gift. Before authorising payment you must acknowledge that change-of-mind refunds are generally unavailable after successful digital delivery. This does not waive statutory rights or refunds for non-delivery, confirmed duplicate charges, unresolved material defects or other legally required cases. Delivery takes place on the website, not by automatic email or post. Read the <a href="/delivery">delivery and recovery instructions</a> before closing the payment page.</p>
-      <p>Save your gift link. Recovery depends on the encrypted token retained in the original browser. If both that token and the gift link are lost, we may be unable to reconstruct the gift. This limitation does not remove remedies for non-delivery or other rights under applicable law.</p>
+      <p>Razorpay processes UPI payments. We display a purchased page link after verifying the Checkout signature and matching order, amount and UPI payment details. Verification currently accepts payments Razorpay reports as authorised or captured; an authorisation is not final bank settlement. Failed or unverified payments do not unlock a page. Before authorising payment, read and agree to the Terms and Refund Policy at checkout. Change-of-mind refunds are generally unavailable after successful digital delivery. This does not waive statutory rights or refunds for non-delivery, confirmed duplicate charges, unresolved material defects or other legally required cases. Delivery takes place on the website, not by automatic email or post. Read the <a href="/delivery">delivery and recovery instructions</a> before closing the payment page.</p>
+      <p>Save your gift link. Automatic payment recovery requires the encrypted gift token and signed Razorpay Checkout response retained in the original browser; an order ID alone cannot confirm a payment. If both the gift link and the original browser's recovery information are lost, we may be unable to reconstruct the gift. This limitation does not remove remedies for non-delivery or other rights under applicable law.</p>
       <h2>5. Sharing, privacy and acceptable use</h2>
       <p>Anyone holding the full link can open and forward a gift. There is no recipient login or per-link revocation. Do not use Scanora for unlawful, abusive, threatening, discriminatory, deceptive, non-consensual or rights-infringing material, or to expose sensitive personal information. Do not attempt to bypass payment, tamper with tokens or disrupt the service.</p>
       <p>You retain rights to your own content and permit us to process and display it only as needed to provide the service. Your purchase permits personal, lawful viewing and sharing of the gift; it does not transfer ownership of Scanora's software, branding or template assets.</p>
@@ -108,7 +108,7 @@ const pages = {
       <p>To the extent permitted by law, we are not liable for indirect or consequential loss, and our aggregate contractual liability for an affected gift is limited to the amount paid for it. These limitations do not exclude refunds owed, fraud, wilful misconduct, gross negligence or any liability or consumer remedy that cannot lawfully be limited. Nothing here guarantees that the service is error-free or completely secure.</p>
       <h2>8. Governing law and grievances</h2>
       <p>Indian law governs these terms, subject to mandatory rights that apply to you. You remain free to approach a competent consumer forum, regulator or court; these terms do not require you to waive statutory remedies.</p>
-      <p>For support, privacy concerns or grievances, contact Vanumu Lakshmi Sai Ram using the details below. We aim to reply within 2 business days; complex cases may take longer and we will explain the next steps.</p>
+      <p>For support, privacy concerns or grievances, contact Ram Vanumu using the details below. We aim to reply within 2 business days; complex cases may take longer and we will explain the next steps.</p>
       ${contact}`
   },
   "/refunds": {
@@ -116,7 +116,7 @@ const pages = {
     label: "Cancellation &amp; Refund Policy",
     content: `<p class="policy-lead">We sell personalised digital gifts, not physical goods. This policy does not limit rights or remedies available under applicable consumer law.</p>
       <h2>Before you pay</h2>
-      <p>Personalisation and previews are free. You can leave before paying without a Scanora cancellation charge. Before payment, the checkout asks you to acknowledge that change-of-mind refunds are generally unavailable after successful digital delivery. This does not waive statutory rights or refunds for non-delivery, confirmed duplicate charges, unresolved material defects or other legally required cases. Closing a payment window does not guarantee a transaction was cancelled; check its status and do not pay repeatedly while a payment is pending.</p>
+      <p>Personalisation and previews are free. You can leave before paying without a Scanora cancellation charge. Before payment, checkout asks you to agree to the Terms and Refund Policy. Change-of-mind refunds are generally unavailable after successful digital delivery. This does not waive statutory rights or refunds for non-delivery, confirmed duplicate charges, unresolved material defects or other legally required cases. Closing a payment window does not guarantee a transaction was cancelled; check its status and do not pay repeatedly while a payment is pending.</p>
       <h2>When a refund is available</h2>
       <ul><li>A confirmed duplicate captured payment for the same intended purchase.</li>
       <li>A captured payment where we cannot deliver the purchased gift after reasonable recovery/troubleshooting.</li>
@@ -131,7 +131,7 @@ const pages = {
       <p>Never send a UPI PIN, OTP, CVV, banking password or full card number. We do not ask for a payment to release a refund. Do not post a private gift or recovery token in a public complaint.</p>
       <h2>Response, initiation and bank credit</h2>
       <p>We aim to reply within 2 business days and initiate an approved refund within 5 business days of approval. Refunds are processed manually through Razorpay to the original payment method; there is no automatic refund button on Scanora.</p>
-      <p>Bank credit is separate from our initiation time. Razorpay currently describes normal processing as typically 3-5 working days, followed by a further 5-7 working days for bank credit; actual timing varies by payment method, bank and provider. These are estimates, not guaranteed deadlines. We will provide available refund references and help investigate delays.</p>
+      <p>Bank credit is separate from our initiation time. <a href="https://razorpay.com/docs/payments/refunds/normal/" rel="noopener noreferrer">Razorpay's published normal-refund timings</a> describe processing as typically 3-5 working days, followed by a further 5-7 working days for bank credit; actual timing varies by payment method, bank and provider. These are estimates, not guaranteed deadlines. We will provide available refund references and help investigate delays.</p>
       <p>Failed or pending-payment reversals are handled by your bank/payment provider and are not the same as a refund of a captured payment. If you were debited but no gift appeared, use recovery on the original browser or contact us before paying again.</p>
       <h2>No physical returns</h2>
       <p>There is nothing to courier or return. See <a href="/delivery">Digital Delivery</a> for how the gift is supplied and <a href="/contact">Contact</a> for grievance details. Business days exclude Saturdays, Sundays and public holidays in Andhra Pradesh, India.</p>`
@@ -143,11 +143,11 @@ const pages = {
       <h2>How and when delivery happens</h2>
       <ol><li>Create and review your free preview.</li>
       <li>Accept the checkout terms and complete the one-time &#8377;49 payment through Razorpay.</li>
-      <li>After the payment function verifies a matching captured payment, the website displays your shareable page link.</li>
+      <li>After the payment function verifies your Checkout signature and matching order and UPI payment details, the website displays your shareable page link.</li>
       <li>Save the complete link, then share it yourself using WhatsApp or another method.</li></ol>
       <p>Delivery is normally available immediately after successful verification, but payment confirmation, network issues or service outages may cause delays. We do not automatically send gifts by email, SMS or WhatsApp, and we do not schedule delivery to a recipient. Using the WhatsApp sharing option is your choice.</p>
       <h2>If payment succeeds but no gift appears</h2>
-      <p>Stay on or return to the same browser and use <strong>Check payment &amp; recover</strong> on the homepage. Wait for a pending payment to resolve before trying again. Do not clear browser/site data until you have saved your gift link.</p>
+      <p>Stay on or return to the same browser and use <strong>Check payment &amp; recover</strong> on the homepage. Automatic verification requires the signed Razorpay Checkout response to have been saved; an order ID alone is not enough. If that response is unavailable, retry checkout for the saved order or contact support before starting another payment. Wait for a pending payment to resolve before trying again. Do not clear browser/site data until you have saved your gift link.</p>
       <p>If recovery fails, <a href="/contact">contact us</a> with the payment reference. We aim to reply within 2 business days. If a paid gift cannot be delivered or fixed, the <a href="/refunds">refund policy</a> applies.</p>
       <h2>Save your access</h2>
       <p>The gift is held in an encrypted shareable link, not a central gift database. Browser recovery information is saved locally, not in an account. If both the complete link and the original browser's recovery information are lost, we may be unable to recreate the gift.</p>
@@ -162,7 +162,7 @@ const pages = {
     content: `<p class="policy-lead">For payment, delivery, refund, privacy or other concerns, contact the person who operates Scanora.</p>
       ${contact}
       <h2>Support and grievance contact</h2>
-      <p>Vanumu Lakshmi Sai Ram is also the contact for customer complaints and privacy grievances. Email is the preferred channel so there is a written record. We aim to reply within 2 business days; a reply is not a guarantee of resolution within that period.</p>
+      <p>Ram Vanumu is also the contact for customer complaints and privacy grievances. Email is the preferred channel so there is a written record. We aim to reply within 2 business days; a reply is not a guarantee of resolution within that period.</p>
       <p>Business days exclude Saturdays, Sundays and public holidays in Andhra Pradesh, India. Approved refunds are initiated within 5 business days of approval; bank/provider credit takes additional time as explained in the <a href="/refunds">Refund Policy</a>.</p>
       <h2>What to include</h2>
       <ul><li>Your order/payment reference, amount and payment date, if relevant.</li>
@@ -202,7 +202,7 @@ function renderPage(route) {
   <footer class="site-footer">
     <p class="footer-brand">scanora <span>Thoughtful gifts. Clear promises.</span></p>
     <nav aria-label="Business and policies">${links.map(([href, label]) => `<a href="${href}"${href === route ? ' aria-current="page"' : ""}>${label}</a>`).join("")}</nav>
-    <p>Operated by Vanumu Lakshmi Sai Ram, India &middot; <a href="mailto:scanora.gifts@gmail.com">scanora.gifts@gmail.com</a></p>
+    <p>Operated by Ram Vanumu, India &middot; <a href="mailto:scanora.gifts@gmail.com">scanora.gifts@gmail.com</a></p>
   </footer>
 </body>
 </html>`;

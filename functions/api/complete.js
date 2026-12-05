@@ -52,7 +52,7 @@ export async function onRequestPost({ request, env }) {
   }
   if (!/^order_[A-Za-z0-9]+$/.test(orderId) ||
       !/^pay_[A-Za-z0-9]+$/.test(paymentId) ||
-      !["gift", "bakery", "wedding", "business"].includes(template)) {
+      !["gift", "wedding"].includes(template)) {
     return json({ error: "Payment recovery information is invalid." }, 400);
   }
   if (!env.RAZORPAY_KEY_ID || !env.RAZORPAY_KEY_SECRET) {

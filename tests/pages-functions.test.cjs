@@ -24,7 +24,7 @@ function request(body) {
 
 test("Pages order function creates a fixed INR order with referral and template notes", async () => {
   const { onRequestPost } = await loadFunction("create-order.js");
-  const templates = ["gift", "bakery", "wedding", "business"];
+  const templates = ["gift", "wedding"];
   const orders = [];
   const previousFetch = globalThis.fetch;
   globalThis.fetch = async (requestUrl, requestOptions) => {
@@ -69,6 +69,13 @@ test("Pages order function rejects invalid templates and referral codes before c
       env: { RAZORPAY_KEY_ID: "rzp_test_id", RAZORPAY_KEY_SECRET: secret }
     });
     assert.equal(response.status, 400);
+    for (const template of ["business", "visiting-card", "bakery"]) {
+      const removed = await onRequestPost({
+        request: request({ ref: "SHOP101", templateType: template }),
+        env: { RAZORPAY_KEY_ID: "rzp_test_id", RAZORPAY_KEY_SECRET: secret }
+      });
+      assert.equal(removed.status, 400);
+    }
   } finally {
     globalThis.fetch = previousFetch;
   }
@@ -81,6 +88,18 @@ test("Pages completion requires signed payment fields before contacting Razorpay
     throw new Error("Razorpay must not be called for incomplete or invalid signatures.");
   };
   try {
+    for (const template of ["business", "visiting-card", "bakery"]) {
+      const removed = await onRequestPost({
+        request: request({
+          razorpay_order_id: "order_test123",
+          razorpay_payment_id: "pay_test123",
+          razorpay_signature: "a".repeat(64),
+          template_type: template
+        }),
+        env: { RAZORPAY_KEY_ID: "rzp_test_id", RAZORPAY_KEY_SECRET: secret }
+      });
+      assert.equal(removed.status, 400);
+    }
     for (const missing of ["razorpay_order_id", "razorpay_payment_id", "razorpay_signature"]) {
       const body = {
         razorpay_order_id: "order_test123",
