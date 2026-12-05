@@ -38,8 +38,8 @@ const routes = {
 fs.writeFileSync(path.join(output, "_routes.json"), `${JSON.stringify(routes, null, 2)}\n`);
 
 const redirects = [
-  "/g /gift.html 200",
-  "/preview /gift.html 200",
+  "/g /gift 200",
+  "/preview /gift 200",
   "/g/ /g 301",
   "/preview/ /preview 301",
   ...pageRoutes.map((route) => `${route}/ ${route} 301`)

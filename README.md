@@ -90,8 +90,9 @@ a gift.
 
 - Vite builds `public/direct/index.html` and `public/direct/gift.html` as
   multi-page entries.
-- `/g` and `/preview` are rewritten to `gift.html`; the link token is read from
-  the URL fragment or the `?g=` query parameter.
+- `/g` and `/preview` are rewritten to the extensionless `/gift` route serving
+  `gift.html`; the link token is read from the URL fragment or the `?g=` query
+  parameter.
 - Policy pages are rendered from `server/direct-pages.cjs` at build time as
   static HTML. The source module is not deployed as a server.
 - `scripts/build-pages.cjs` copies the licensed local font files, emits
