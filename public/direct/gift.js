@@ -389,7 +389,7 @@ async function display(gift, preview) {
     ? `We would be delighted to celebrate this special day with you.\n\n${gift.venue}` : isBusiness ? "" : defaultLetter);
   if (isWedding) showWedding(gift);
   if (isBusiness) showBusiness(gift);
-  el("heartbeats").title = "Estimated at 72 beats per minute for one heart. Not a medical measurement.";
+  if (!isBusiness) el("heartbeats").title = "Estimated at 72 beats per minute for one heart. Not a medical measurement.";
   el("preview-banner").hidden = !preview;
   document.body.classList.toggle("gift-preview", preview);
   function tick() {
@@ -432,7 +432,7 @@ async function display(gift, preview) {
   let strokeFont;
   if (!motion.matches) {
     try {
-      const response = await fetch("/assets/hershey-cursive.json");
+      const response = await fetch(new URL("./assets/hershey-cursive.json", import.meta.url));
       if (!response.ok) throw new Error(`Font request failed (${response.status}).`);
       strokeFont = await response.json();
       if (!Array.isArray(strokeFont.chars)) throw new Error("Stroke font data is invalid.");

@@ -4,7 +4,7 @@
 (function (root, factory) {
   const api = factory();
   if (typeof module !== "undefined" && module.exports) module.exports = api;
-  else root.GiftCalendar = api;
+  if (typeof window !== "undefined" || typeof module === "undefined") root.GiftCalendar = api;
 })(typeof globalThis !== "undefined" ? globalThis : this, () => {
   const SECOND = 1000;
   const MINUTE = 60 * SECOND;

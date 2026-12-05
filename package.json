@@ -11,13 +11,15 @@
     "dev": "vite --host 127.0.0.1",
     "build": "vite build && node scripts/build-pages.cjs",
     "preview": "vite preview",
-    "test": "node --test tests/calendar.test.cjs tests/pages-functions.test.cjs tests/pages-build.test.cjs"
+    "test": "node --test tests/calendar.test.cjs tests/pages-functions.test.cjs tests/pages-build.test.cjs",
+    "test:browser": "node --test tests/browser.test.cjs"
   },
   "dependencies": {
     "@fontsource-variable/cormorant-garamond": "5.3.0",
     "@fontsource-variable/dm-sans": "5.3.0"
   },
   "devDependencies": {
+    "playwright-core": "^1.65.2",
     "qrcode": "^1.5.4",
     "vite": "8.4.1"
   }

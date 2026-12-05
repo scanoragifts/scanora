@@ -110,3 +110,17 @@ npm test
 Tests cover calendar behavior and the Pages order and payment-verification
 functions. Razorpay responses are mocked in tests; a real test-mode checkout is
 still required before launch.
+
+To exercise the production build in a real headless Chrome or Edge browser:
+
+```powershell
+npm run test:browser
+```
+
+On Windows the test looks for Chrome or Edge in their standard locations. On
+other systems, or if your browser is elsewhere, set `BROWSER_EXECUTABLE_PATH`
+to the Chrome or Edge executable before running it. The test simulates Pages
+static routing locally and mocks Razorpay; it does not deploy or make a payment.
+It covers each template's preview, shareable link, checkout recovery and QR
+generation, plus the visiting-card download. Verify actual Pages routing and a
+real Razorpay test-mode payment after deployment.

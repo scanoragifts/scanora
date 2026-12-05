@@ -110,6 +110,7 @@ function readDate() {
 function validateDate() {
   const { day, month, year } = form.elements;
   day.setCustomValidity("");
+  if (dateFields.hidden) return;
   if (!day.validity.valid || !month.validity.valid || !year.validity.valid) return;
   try { readDate(); } catch { day.setCustomValidity("Please enter a valid calendar date."); }
 }
@@ -121,6 +122,7 @@ function updateNiche() {
   form.elements.letter.maxLength = 500;
   dateFields.hidden = niche === "visiting-card";
   dateFields.querySelectorAll("input").forEach((input) => { input.required = niche !== "visiting-card"; });
+  validateDate();
   letterChoice.hidden = letterHint.hidden = niche !== "gift" && niche !== "bakery";
   updateLetterChoice();
   if (niche === "gift" || niche === "bakery") {
