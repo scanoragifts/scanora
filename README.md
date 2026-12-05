@@ -66,9 +66,10 @@ is local build and test tooling; it is not deployed.
 2. The browser requests a fixed ₹49 / 4900 paise INR Razorpay order from
    `/api/create-order`. The order notes include the referral and template for
    Razorpay exports; Scanora does not store a commission or customer database.
-3. Razorpay Checkout is configured to prioritize UPI. The Pages completion
-   function requires and verifies the Checkout signature and checks the Razorpay
-   order, authorized or captured payment, amount, refund status, and payment method.
+3. Razorpay Checkout is configured for UPI Intent and QR without prefilling
+   customer details. Razorpay may request contact information. The Pages
+   completion function requires and verifies the Checkout signature and checks
+   the order, authorized or captured payment, amount, refund status, and method.
 4. After verification, the browser encrypts the gift payload into the URL
    fragment, generates a QR code locally, and displays Copy Link, WhatsApp
    Share, Open Gift, and Download QR actions. The unlocked result is saved in

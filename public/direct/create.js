@@ -521,7 +521,19 @@ async function launchCheckout(order, giftForCheckout) {
     description: order.template === "wedding" ? "Digital wedding invitation" :
       order.template === "business" ? "Digital visiting card" : "Personalized gift",
     method: { upi: true, card: false, netbanking: false, wallet: false, emi: false, paylater: false },
-    config: { display: { hide: [{ method: "upi", flows: ["collect"] }] } },
+    config: {
+      display: {
+        blocks: {
+          upi: {
+            name: "Pay via UPI",
+            instruments: [{ method: "upi", flows: ["intent", "qr"] }]
+          }
+        },
+        hide: [{ method: "cod" }],
+        sequence: ["block.upi"],
+        preferences: { show_default_blocks: false }
+      }
+    },
     handler: async (response) => {
       try {
         if (response.razorpay_order_id && response.razorpay_order_id !== order.orderId) {

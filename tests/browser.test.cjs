@@ -188,8 +188,31 @@ test("production browser flows render all templates and recover a mocked checkou
             local: JSON.parse(localStorage.getItem("scanora-unlocked-v2")).url,
             session: JSON.parse(sessionStorage.getItem("scanora-unlocked-v2")).url,
             upi: window.testCheckoutOptions.method.upi,
-            card: window.testCheckoutOptions.method.card
-          })), { local: finalUrl, session: finalUrl, upi: true, card: false });
+            card: window.testCheckoutOptions.method.card,
+            hasPrefill: Object.hasOwn(window.testCheckoutOptions, "prefill"),
+            hasConfigId: Object.hasOwn(window.testCheckoutOptions, "config_id"),
+            hasCheckoutConfigId: Object.hasOwn(window.testCheckoutOptions, "checkout_config_id"),
+            display: window.testCheckoutOptions.config.display
+          })), {
+            local: finalUrl,
+            session: finalUrl,
+            upi: true,
+            card: false,
+            hasPrefill: false,
+            hasConfigId: false,
+            hasCheckoutConfigId: false,
+            display: {
+              blocks: {
+                upi: {
+                  name: "Pay via UPI",
+                  instruments: [{ method: "upi", flows: ["intent", "qr"] }]
+                }
+              },
+              hide: [{ method: "cod" }],
+              sequence: ["block.upi"],
+              preferences: { show_default_blocks: false }
+            }
+          });
           await page.goBack();
           await page.waitForURL(`${base}/preview`);
           await page.getByText("Open Final Link").waitFor();
