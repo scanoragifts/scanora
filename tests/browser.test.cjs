@@ -50,6 +50,38 @@ function browserExecutable() {
   return executable;
 }
 
+function mockResumableCheckout() {
+  window.checkoutOpens = [];
+  window.Razorpay = class {
+    constructor(options) { this.options = options; window.lastCheckout = this; }
+    on() {}
+    open() { window.checkoutOpens.push(this.options.order_id); }
+  };
+}
+
+async function seedSavedCheckout(page, base, previewChanges = {}) {
+  await page.goto(`${base}/?t=u`);
+  const tokens = await page.evaluate(async (changes) => {
+    const gift = { v: 2, niche: "gift", template: "gift", wish: "Saved wish", date: "2090-02-14", letter: "" };
+    const savedToken = await window.ScanoraGiftCodec.encode(gift);
+    const preview = { ...gift, ...changes };
+    const previewToken = await window.ScanoraGiftCodec.encode(preview);
+    const order = { orderId: "order_saved123", keyId: "rzp_test_id", amount: 4900, currency: "INR",
+      niche: gift.niche, template: gift.template, templateType: gift.template, giftToken: savedToken };
+    for (const storage of [localStorage, sessionStorage]) {
+      storage.setItem("scanora-payment-recovery-v1", JSON.stringify(order));
+    }
+    sessionStorage.setItem("scanora-preview-v1", JSON.stringify(preview));
+    sessionStorage.setItem("scanora-preview-token-v2", previewToken);
+    return { savedToken, previewToken };
+  }, previewChanges);
+  const code = previewChanges.template === "wedding" ? "w" : "u";
+  await page.evaluate((templateCode) => history.replaceState(null, "", `/?t=${templateCode}#purchase`), code);
+  await page.reload();
+  await page.locator("#checkout").waitFor({ state: "visible" });
+  return tokens;
+}
+
 test("production browser flows render all templates and recover a mocked checkout", { timeout: 120000 }, async (t) => {
   execFileSync(process.execPath, [path.join(root, "node_modules", "vite", "bin", "vite.js"), "build"], { cwd: root, stdio: "pipe" });
   execFileSync(process.execPath, [path.join(root, "scripts", "build-pages.cjs")], { cwd: root, stdio: "pipe" });
@@ -350,6 +382,143 @@ test("production browser flows render all templates and recover a mocked checkou
         }
       });
     }
+    await t.test("saved paid checkouts restore the original gift without a Checkout response", async () => {
+      for (const previewChanges of [{}, { wish: "An edited wish" }]) {
+        const context = await browser.newContext({ reducedMotion: "reduce" });
+        await context.route(`${base}/**`, routeBuild());
+        await context.addInitScript(mockResumableCheckout);
+        const created = [];
+        const checked = [];
+        await context.route(`${base}/api/check-order`, async (route) => {
+          checked.push(route.request().postDataJSON());
+          await route.fulfill({ json: { state: "paid", order_id: "order_saved123" } });
+        });
+        await context.route(`${base}/api/create-order`, async (route) => {
+          created.push(route.request().postDataJSON());
+          await route.fulfill({ json: { order_id: "order_new123", key_id: "rzp_test_id" } });
+        });
+        const page = await context.newPage();
+        try {
+          const { savedToken, previewToken } = await seedSavedCheckout(page, base, previewChanges);
+          assert.notEqual(savedToken, previewToken, "a fresh IV must not make an unchanged gift a different purchase");
+          await page.locator("#result").waitFor({ state: "visible" });
+          await page.waitForFunction(() => localStorage.getItem("scanora-payment-recovery-v1") === null);
+          assert.equal(await page.locator("#gift-url").inputValue(), `${base}/g#${savedToken}`);
+          assert.deepEqual(checked, [{ order_id: "order_saved123", template_type: "gift" }]);
+          assert.deepEqual(created, []);
+          assert.equal(await page.locator("#recovery").count(), 0);
+          assert.equal(await page.locator("#form-error").textContent(), "");
+          assert.equal(await page.locator("#purchase").isHidden(), !previewChanges.wish);
+          if (previewChanges.wish) {
+            await page.locator("#policy-accept").check();
+            await page.locator("#purchase").click();
+            await page.waitForFunction(() => window.checkoutOpens.length === 1);
+            assert.equal(created.length, 1, "an edited gift can be purchased after the original is delivered");
+          } else {
+            await page.reload();
+            await page.locator("#result").waitFor({ state: "visible" });
+            assert.equal(await page.locator("#gift-url").inputValue(), `${base}/g#${savedToken}`);
+            assert.equal(checked.length, 1);
+          }
+        } finally { await context.close(); }
+      }
+    });
+    await t.test("unpaid checkouts resume fresh previews without duplicate orders or manual recovery", async () => {
+      for (const previewChanges of [{}, { wish: "An edited wish" }, {
+        niche: "wedding", template: "wedding", wish: "",
+        partner1: "Alex", partner2: "Sam", eventTime: "18:30", venue: "Example venue"
+      }]) {
+        const context = await browser.newContext({ reducedMotion: "reduce" });
+        await context.route(`${base}/**`, routeBuild());
+        await context.addInitScript(mockResumableCheckout);
+        let state = "unpaid";
+        const created = [];
+        const completed = [];
+        await context.route(`${base}/api/check-order`, async (route) => {
+          await route.fulfill({ json: { state, order_id: route.request().postDataJSON().order_id } });
+        });
+        await context.route(`${base}/api/create-order`, async (route) => {
+          created.push(route.request().postDataJSON());
+          await route.fulfill({ json: { order_id: "order_new123", key_id: "rzp_test_id" } });
+        });
+        await context.route(`${base}/api/complete`, async (route) => {
+          completed.push(route.request().postDataJSON());
+          state = "paid";
+          await route.fulfill({ status: 502, json: { error: "Checkout verification is temporarily unavailable." } });
+        });
+        const page = await context.newPage();
+        const errors = [];
+        page.on("pageerror", (error) => errors.push(error.message));
+        try {
+          const { savedToken, previewToken } = await seedSavedCheckout(page, base, previewChanges);
+          assert.notEqual(savedToken, previewToken);
+          await page.locator("#policy-accept").check();
+          await page.evaluate(() => {
+            const button = document.getElementById("purchase");
+            for (let index = 0; index < 3; index++) button.dispatchEvent(new MouseEvent("click"));
+          });
+          await page.waitForFunction(() => window.checkoutOpens.length === 1);
+          const orderId = previewChanges.template === "wedding" ? "order_new123" : "order_saved123";
+          assert.deepEqual(await page.evaluate(() => window.checkoutOpens), [orderId]);
+          assert.equal(created.length, previewChanges.template === "wedding" ? 1 : 0);
+          assert.equal(await page.locator("#form-error").textContent(), "");
+          assert.equal(await page.locator("#recovery").count(), 0);
+          await page.evaluate(() => window.lastCheckout.options.modal.ondismiss());
+          await page.locator("#purchase").click();
+          await page.waitForFunction(() => window.checkoutOpens.length === 2);
+          assert.deepEqual(await page.evaluate(() => window.checkoutOpens), [orderId, orderId]);
+          assert.equal(created.length, previewChanges.template === "wedding" ? 1 : 0);
+          await page.evaluate(() => window.lastCheckout.options.handler({
+            razorpay_order_id: window.lastCheckout.options.order_id,
+            razorpay_payment_id: "pay_saved123",
+            razorpay_signature: "a".repeat(64)
+          }));
+          await page.locator("#result").waitFor({ state: "visible" });
+          assert.equal(await page.locator("#gift-url").inputValue(), `${base}/g#${previewToken}`);
+          assert.equal(await page.locator("#form-error").textContent(), "");
+          assert.equal(completed.length, 1);
+          assert.equal(completed[0].razorpay_order_id, orderId);
+          assert.equal(completed[0].template_type, previewChanges.template || "gift");
+          assert.equal(await page.evaluate(() => localStorage.getItem("scanora-payment-recovery-v1")), null);
+          assert.deepEqual(errors, []);
+        } finally { await context.close(); }
+      }
+    });
+    await t.test("uncertain payment status never opens another checkout or discards its saved order", async () => {
+      for (const state of ["pending", "unavailable", "invalid"]) {
+        const context = await browser.newContext({ reducedMotion: "reduce" });
+        await context.route(`${base}/**`, routeBuild());
+        await context.addInitScript(mockResumableCheckout);
+        let created = 0;
+        await context.route(`${base}/api/create-order`, async (route) => {
+          created++;
+          await route.fulfill({ json: { order_id: "order_new123", key_id: "rzp_test_id" } });
+        });
+        await context.route(`${base}/api/check-order`, async (route) => {
+          await route.fulfill({
+            status: state === "unavailable" ? 502 : 200,
+            json: state === "unavailable" ? { error: "Payment verification is temporarily unavailable." }
+              : { state: state === "invalid" ? "paid" : state,
+                order_id: state === "invalid" ? "order_other" : "order_saved123" }
+          });
+        });
+        const page = await context.newPage();
+        try {
+          await seedSavedCheckout(page, base);
+          await page.locator("#form-error").waitFor({ state: "visible" });
+          await page.locator("#policy-accept").check();
+          await page.locator("#purchase").click();
+          await page.waitForFunction(() => !document.getElementById("purchase").disabled);
+          assert.equal(created, 0);
+          assert.deepEqual(await page.evaluate(() => window.checkoutOpens), []);
+          assert.equal(await page.locator("#result").isHidden(), true);
+          assert.equal(await page.locator("#recovery").count(), 0);
+          assert.doesNotMatch(await page.locator("#form-error").textContent(), /Recover|recovery|previous payment|No completed payment response/);
+          assert.equal(await page.evaluate(() =>
+            JSON.parse(localStorage.getItem("scanora-payment-recovery-v1")).orderId), "order_saved123");
+        } finally { await context.close(); }
+      }
+    });
     await t.test("removed Business links and drafts never render as Wish", async () => {
       const context = await browser.newContext();
       await context.route(`${base}/**`, routeBuild());
@@ -402,7 +571,8 @@ test("production browser flows render all templates and recover a mocked checkou
         assert.equal(await page.locator('[name="wish"]').inputValue(), "");
         assert.equal(await page.locator("#checkout").isHidden(), true);
         assert.equal(await page.locator("#result").isHidden(), true);
-        assert.match(await page.locator("#recovery-error").textContent(), /no longer available.*payment assistance/);
+        assert.equal(await page.locator("#recovery").count(), 0);
+        assert.equal(await page.evaluate(() => sessionStorage.getItem("scanora-payment-recovery-v1")), null);
         await page.evaluate(() => {
           sessionStorage.removeItem("scanora-form-state-v2");
           sessionStorage.setItem("scanora-preview-v1", JSON.stringify({

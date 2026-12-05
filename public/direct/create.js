@@ -5,7 +5,6 @@ const errorNode = document.getElementById("form-error");
 const purchase = document.getElementById("purchase");
 const letterPreview = document.getElementById("checkout-letter");
 const letterToggle = document.getElementById("checkout-letter-toggle");
-const recovery = document.getElementById("recovery");
 const recoveryKey = "scanora-payment-recovery-v1";
 const previewKey = "scanora-preview-v1";
 const previewTokenKey = "scanora-preview-token-v2";
@@ -80,6 +79,12 @@ try {
 }
 let previewed;
 let pendingOrder;
+let paymentCheck;
+let checkoutOpen = false;
+let purchaseBusy = false;
+let unlockedGift;
+let paymentMessage = "";
+const delayedPaymentMessage = "Payment confirmation is taking a little longer. Please try again shortly, or contact us if you were charged.";
 let giftUnlocked = false;
 let price = 49;
 let savingForm = false;
@@ -185,11 +190,18 @@ function apiError(data, fallback) {
   return fallback;
 }
 async function api(url, body) {
-  const response = await fetch(url, {
-    method: body ? "POST" : "GET",
-    headers: body ? { "Content-Type": "application/json" } : {},
-    ...(body ? { body: JSON.stringify(body) } : {})
-  });
+  let response;
+  try {
+    response = await fetch(url, {
+      method: body ? "POST" : "GET",
+      headers: body ? { "Content-Type": "application/json" } : {},
+      signal: AbortSignal.timeout(15000),
+      ...(body ? { body: JSON.stringify(body) } : {})
+    });
+  } catch (error) {
+    console.error("The payment service request failed:", error);
+    throw new Error("The payment service could not be reached. Please check your connection and try again.");
+  }
   const data = await response.json();
   if (!response.ok) {
     const error = new Error(apiError(data, "Something went wrong. Please try again."));
@@ -364,14 +376,15 @@ function validGiftUrl(value) {
 }
 function saveUnlocked(url, paymentId, order) {
   const value = { url, paymentId, order: order || null, savedAt: new Date().toISOString() };
-  if (writeStored(unlockedKey, JSON.stringify(value)) !== 2) {
-    errorNode.textContent = "Your gift is ready, but browser recovery could not be saved in both storage areas. Copy your link before closing this page.";
+  if (writeStored(unlockedKey, JSON.stringify(value)) === 0) {
+    errorNode.textContent = "Your gift is ready. Please save the link now; this browser could not save a copy.";
   }
 }
 async function showResult(url, { paymentId = "", order = null, restore = false } = {}) {
   if (!validGiftUrl(url)) throw new Error("The returned gift link is invalid.");
   const giftUrl = new URL(url, location.origin).href;
-  const niche = order?.niche || nicheSelect.value;
+  unlockedGift = await window.ScanoraGiftCodec.decode(decodeURIComponent(new URL(giftUrl).hash.slice(1)));
+  const niche = unlockedGift.template === "wedding" ? "wedding" : "gift";
   document.getElementById("gift-url").value = giftUrl;
   document.getElementById("open-gift").href = giftUrl;
   document.getElementById("whatsapp").href =
@@ -380,8 +393,10 @@ async function showResult(url, { paymentId = "", order = null, restore = false }
   document.getElementById("result-title").textContent = niche === "wedding"
     ? "Your invitation is ready." : "Your little universe is ready.";
   document.getElementById("result").hidden = false;
-  giftUnlocked = true;
-  purchase.hidden = true;
+  giftUnlocked = previewed
+    ? JSON.stringify(unlockedGift) === JSON.stringify(await window.ScanoraGiftCodec.decode(previewed.token))
+    : !fixedNiche || niche === fixedNiche;
+  purchase.hidden = !previewed || giftUnlocked;
   document.getElementById("result-error").textContent = "";
   if (!restore) saveUnlocked(giftUrl, paymentId, order);
   await renderQr(giftUrl).catch((error) => {
@@ -422,10 +437,9 @@ async function renderQr(url) {
 }
 function setPendingOrder(order) {
   pendingOrder = order;
-  if (writeStored(recoveryKey, JSON.stringify(order)) !== 2) {
-    errorNode.textContent = "Payment recovery could not be saved in both browser storage areas. Keep this page open and copy your link as soon as it is ready.";
+  if (writeStored(recoveryKey, JSON.stringify(order)) === 0) {
+    errorNode.textContent = "Please keep checkout open until your gift link appears; this browser could not save your checkout details.";
   }
-  recovery.hidden = false;
 }
 function clearRecovery() {
   removeStored(recoveryKey);
@@ -451,12 +465,67 @@ async function complete(order, response) {
     template_type: order.templateType || templateTypeFor(order.niche),
   });
   if (data.verified !== true) throw new Error("The payment could not be verified.");
+  await deliverOrder(completedOrder);
+}
+async function deliverOrder(order) {
   const gift = await window.ScanoraGiftCodec.decode(order.giftToken);
-  const token = await window.ScanoraGiftCodec.encode(gift);
-  await showResult(window.ScanoraGiftCodec.giftUrl(token), { paymentId, order });
-  clearRecovery();
-  pendingOrder = undefined;
-  recovery.hidden = true;
+  if (gift.template !== order.template) throw new Error("The saved gift does not match the paid template.");
+  await showResult(window.ScanoraGiftCodec.giftUrl(order.giftToken), { paymentId: order.paymentId, order });
+  if (pendingOrder?.orderId === order.orderId) {
+    clearRecovery();
+    pendingOrder = undefined;
+  }
+}
+function paymentProblem(error) {
+  console.error("Payment confirmation could not finish:", error);
+  showPaymentMessage("We could not confirm payment yet. Please try again shortly, or contact us if you were charged.");
+}
+function showPaymentMessage(message) {
+  if (message || errorNode.textContent === paymentMessage) errorNode.textContent = message;
+  paymentMessage = message;
+}
+function checkPendingPayment() {
+  if (paymentCheck) return paymentCheck;
+  if (!pendingOrder) return Promise.resolve("none");
+  const order = pendingOrder;
+  paymentCheck = (async () => {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      if (attempt) await new Promise((resolve) => setTimeout(resolve, 1500));
+      let data;
+      try {
+        data = await api("/api/check-order", {
+          order_id: order.orderId,
+          template_type: order.templateType || templateTypeFor(order.niche)
+        });
+      } catch (error) {
+        if (attempt < 2 && (!error.status || error.status >= 500)) {
+          console.warn("Retrying delayed payment verification:", error);
+          continue;
+        }
+        throw error;
+      }
+      if (data.order_id !== order.orderId || !["paid", "pending", "unpaid"].includes(data.state)) {
+        throw new Error("The payment service returned an invalid checkout status.");
+      }
+      if (data.state === "paid") {
+        await deliverOrder(order);
+        showPaymentMessage("");
+        return "paid";
+      }
+      if (data.state === "unpaid") return "unpaid";
+    }
+    return "pending";
+  })().finally(() => { paymentCheck = undefined; });
+  return paymentCheck;
+}
+async function checkPaymentAutomatically() {
+  if (!pendingOrder || checkoutOpen) return;
+  try {
+    const state = await checkPendingPayment();
+    if (state === "pending") {
+      showPaymentMessage(delayedPaymentMessage);
+    } else showPaymentMessage("");
+  } catch (error) { paymentProblem(error); }
 }
 function updateLetterToggle() {
   letterToggle.hidden = letterToggle.getAttribute("aria-expanded") !== "true" &&
@@ -478,7 +547,6 @@ function showCheckout() {
   document.getElementById("template-chooser").hidden = Boolean(fixedNiche);
   document.getElementById("personalisation").hidden = !fixedNiche || ready;
   document.getElementById("checkout").hidden = !ready;
-  errorNode.textContent = "";
   if (ready) {
     updateSummary(previewed);
     const personalLetter = (previewed.letter || "").trim();
@@ -534,22 +602,38 @@ async function launchCheckout(order, giftForCheckout) {
         }
         await complete(order, response);
       } catch (error) {
-        document.getElementById("recovery-error").textContent =
-          `${error.message} Your details are saved. Check payment status or retry before paying again.`;
-        recovery.hidden = false;
+        console.error("Checkout confirmation failed:", error);
+        checkoutOpen = false;
+        await checkPaymentAutomatically();
+        if (pendingOrder) paymentProblem(error);
+      } finally {
+        checkoutOpen = false;
         purchase.disabled = false;
       }
     },
-    modal: { ondismiss: () => { purchase.disabled = false; persistForm(); } },
+    modal: { ondismiss: () => {
+      checkoutOpen = false;
+      purchase.disabled = false;
+      persistForm();
+      void checkPaymentAutomatically();
+    } },
     theme: { color: "#74344c" }
   });
-  checkout.on("payment.failed", (response) => {
-    document.getElementById("recovery-error").textContent =
-      response.error?.description || "Payment did not complete. Your form is saved; retry this payment or check its status.";
-    purchase.disabled = false;
+  checkout.on("payment.failed", async (response) => {
+    console.error("Razorpay checkout reported a failed payment:", response.error?.code);
     persistForm();
+    try {
+      const state = await checkPendingPayment();
+      if (state === "unpaid" && pendingOrder?.orderId === order.orderId) {
+        showPaymentMessage("Payment did not complete. You can try again.");
+      }
+      else if (state === "pending") {
+        showPaymentMessage(delayedPaymentMessage);
+      }
+    } catch (error) { paymentProblem(error); }
   });
   if (giftForCheckout) updateSummary(giftForCheckout);
+  checkoutOpen = true;
   checkout.open();
 }
 async function restoreUnlocked() {
@@ -568,11 +652,6 @@ async function restoreUnlocked() {
       return false;
     }
     await showResult(saved.url, { order: saved.order, restore: true });
-    const differentNiche = fixedNiche && saved.order?.niche && saved.order.niche !== fixedNiche;
-    if (differentNiche) giftUnlocked = false;
-    document.getElementById("result-error").textContent = differentNiche
-      ? "This link is from an earlier purchase. Copy or share it before creating another page."
-      : `This gift is already unlocked${saved.paymentId ? ` (payment ${saved.paymentId})` : ""}. Copy or share the link now, especially before changing browser or device.`;
     return true;
   } catch (error) {
     console.error("Saved unlocked link is invalid:", error);
@@ -589,22 +668,13 @@ async function restorePendingPayment() {
       throw new Error("Saved payment recovery information is invalid.");
     }
     if (!["gift", "wedding"].includes(value.template)) {
-      throw new Error("This saved order uses a template that is no longer available. Contact Scanora for payment assistance.");
-    }
-    pendingOrder = value;
-    if (!value.paymentId && !value.signature) {
-      recovery.hidden = false;
-      document.getElementById("recovery-error").textContent =
-        "No completed payment response was saved. Retry checkout for this saved order to continue.";
+      console.warn("A saved checkout for a removed template was ignored.");
+      clearRecovery();
       return;
     }
-    await complete(value);
+    pendingOrder = value;
   } catch (error) {
-    recovery.hidden = false;
-    document.getElementById("recovery-error").textContent =
-      error.status === 409
-        ? "This payment is not confirmed as captured yet. Check its status before starting another payment."
-        : `Automatic payment recovery could not complete: ${error.message} Check the payment status before trying again.`;
+    paymentProblem(error);
   }
 }
 function updateNicheFromState() {
@@ -625,6 +695,7 @@ async function collectPreviewTokenFromSession() {
 }
 function setPreviewReady(gift, token) {
   previewed = { ...gift, token };
+  giftUnlocked = Boolean(unlockedGift) && JSON.stringify(gift) === JSON.stringify(unlockedGift);
   purchase.hidden = giftUnlocked;
   purchase.disabled = false;
   updateSummary(previewed);
@@ -657,6 +728,7 @@ async function start() {
     }
   }
   showCheckout();
+  await checkPaymentAutomatically();
 }
 form.addEventListener("input", () => {
   updateLetterChoice();
@@ -688,6 +760,7 @@ form.addEventListener("submit", async (event) => {
   } catch (error) { errorNode.textContent = error.message; }
 });
 purchase.addEventListener("click", async () => {
+  if (purchaseBusy || checkoutOpen || giftUnlocked) return;
   errorNode.textContent = "";
   if (!previewed) { errorNode.textContent = "Please preview your gift first."; return; }
   const consent = document.getElementById("policy-accept");
@@ -697,23 +770,24 @@ purchase.addEventListener("click", async () => {
     return;
   }
   persistForm();
+  purchaseBusy = true;
   purchase.disabled = true;
+  const buttonLabel = purchase.textContent;
+  purchase.textContent = "Please wait...";
   const giftForCheckout = previewed;
   try {
     if (pendingOrder) {
-      if (pendingOrder.giftToken !== giftForCheckout.token) {
-        throw new Error("A previous payment is still being checked. Recover it before starting a new payment.");
+      const state = await checkPendingPayment();
+      if (state === "paid") return;
+      if (state === "pending") {
+        showPaymentMessage(delayedPaymentMessage);
+        return;
       }
-      if (pendingOrder.paymentId || pendingOrder.signature) {
-        try {
-          await complete(pendingOrder);
-          return;
-        } catch (error) {
-          if (error.status !== 409) throw error;
-        }
+      if (previewed !== giftForCheckout) throw new Error("Your details changed. Please preview your gift again.");
+      if (pendingOrder?.template === giftForCheckout.template) {
+        await launchCheckout({ ...pendingOrder, giftToken: giftForCheckout.token }, giftForCheckout);
+        return;
       }
-      await launchCheckout(pendingOrder, giftForCheckout);
-      return;
     }
     await loadCheckout();
     if (previewed !== giftForCheckout) throw new Error("Your details changed. Please preview your gift again.");
@@ -734,28 +808,20 @@ purchase.addEventListener("click", async () => {
     };
     await launchCheckout(paymentOrder, giftForCheckout);
   } catch (error) {
-    errorNode.textContent = error.message;
-    purchase.disabled = false;
+    console.error("Could not continue checkout:", error);
+    checkoutOpen = false;
+    if (pendingOrder) paymentProblem(error);
+    else errorNode.textContent = error.message;
     persistForm();
+  } finally {
+    purchaseBusy = false;
+    purchase.disabled = checkoutOpen;
+    purchase.textContent = buttonLabel;
   }
 });
-document.getElementById("recover").addEventListener("click", async () => {
-  const node = document.getElementById("recovery-error");
-  node.textContent = "";
-  try {
-    const stored = readStored(recoveryKey);
-    if (!stored) throw new Error("No saved payment is available in this browser.");
-    const order = JSON.parse(stored);
-    await complete(order);
-  } catch (error) { node.textContent = error.message; }
-});
-document.getElementById("forget-recovery").addEventListener("click", () => {
-  if (!window.confirm("Remove saved payment recovery from this browser? If payment succeeded and the link was not saved, you may permanently lose access.")) return;
-  clearRecovery();
-  recovery.hidden = true;
-  document.getElementById("recovery-error").textContent = "";
-  pendingOrder = undefined;
-  purchase.disabled = false;
+window.addEventListener("online", () => { void checkPaymentAutomatically(); });
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") void checkPaymentAutomatically();
 });
 document.getElementById("copy").addEventListener("click", async () => {
   const input = document.getElementById("gift-url");

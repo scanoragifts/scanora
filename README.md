@@ -29,8 +29,9 @@ retains its own paper background.
 
 The site has no user accounts or gift-content database. Preview rendering,
 AES-GCM URL encoding, final gift rendering, and QR generation happen in the
-browser. Cloudflare Pages serves the static site and runs two short-lived Pages
-Functions only for secure Razorpay order creation and payment verification.
+browser. Cloudflare Pages serves the static site and runs three short-lived Pages
+Functions only for Razorpay order creation, signed payment completion and
+automatic saved-order verification.
 There is no maintained application server; the Pages Functions still make
 Razorpay API requests when a customer pays or recovers a payment.
 
@@ -93,10 +94,22 @@ is local build and test tooling; it is not deployed.
    customer details. Razorpay may request contact information. The Pages
    completion function requires and verifies the Checkout signature and checks
    the order, authorized or captured payment, amount, refund status, and method.
-4. After verification, the browser encrypts the gift payload into the URL
-   fragment, generates a QR code locally, and displays Copy Link, WhatsApp
+4. After verification, the browser uses the preview's encrypted gift URL,
+   generates a QR code locally, and displays Copy Link, WhatsApp
    Share, Open Gift, and Download QR actions. The unlocked result is saved in
    local and session storage for same-browser refresh/recovery.
+5. Saved checkout details are checked automatically through `/api/check-order`
+   on return, after checkout dismissal, and when connectivity or page visibility
+   returns. Provider-side checks also handle a lost Checkout callback. The
+   function fetches the order and its payments using server credentials and
+   applies the same payment checks as signed completion; it returns only an
+   order reference and `paid`, `pending` or `unpaid` state, never provider
+   customer details. Pending states and temporary failures receive bounded
+   retries. Unknown or failed verification never creates another checkout.
+   Unpaid orders for the same template resume with the current preview;
+   changing templates creates a new order only after confirming the earlier
+   order is unpaid. Already-paid orders restore their original gift token.
+   There is no recovery panel or manual recovery action.
 
 Shop links can select the form directly with `?t=u` (Wish) or `?t=w`
 (Invitation). Add a referral with, for example,
@@ -117,8 +130,10 @@ link opens from the map button without displaying the URL on the invitation.
 Copy or share the link immediately. Browser storage is not a cross-device
 backup, and losing both the link and the original browser data can make a
 personalised page unrecoverable. Anyone holding the full link can open and
-share it. Automatic payment recovery also requires the signed Razorpay checkout
-response to have been saved; an order ID alone cannot recover a payment.
+share it. Automatic payment verification needs the saved order details and
+encrypted gift token in the original browser, but not a saved Checkout signature.
+Fresh encrypted tokens are not compared as purchase identities: unchanged gift
+details remain recognised despite different encryption IVs.
 
 The AES-GCM passphrase is embedded in the public client bundle. This format
 prevents casual reading and detects link tampering, but it is **not** secret-key
@@ -136,8 +151,8 @@ a gift.
 - Policy pages are rendered from `server/direct-pages.cjs` at build time as
   static HTML and served directly by Vite during local development. About,
   Pricing, Privacy, Terms, Refunds, Delivery and Contact reuse Scanora's policy
-  content and design, adapted for Wish/Invitation, signed payment verification
-  and browser-only recovery. Policy headings and prices use baseline-aligned
+  content and design, adapted for Wish/Invitation, signed and provider-side
+  payment verification and automatic browser-only recovery. Policy headings and prices use baseline-aligned
   lining numerals. The source module is not deployed as a server.
 - `scripts/build-pages.cjs` copies the licensed local font files, emits
   the policy stylesheets and Cloudflare `_headers`, and restricts Function
@@ -170,6 +185,7 @@ On Windows the test looks for Chrome or Edge in their standard locations. On
 other systems, or if your browser is elsewhere, set `BROWSER_EXECUTABLE_PATH`
 to the Chrome or Edge executable before running it. The test simulates Pages
 static routing locally and mocks Razorpay; it does not deploy or make a payment.
-It covers each template's preview, shareable link, checkout recovery and QR
-generation, plus rejection of removed templates. Verify actual Pages routing and a
+It covers each template's preview, shareable link, automatic payment restoration,
+unpaid-order reuse, changed previews, duplicate clicks, delayed or failed
+verification and QR generation, plus rejection of removed templates. Verify actual Pages routing and a
 real Razorpay test-mode payment after deployment.

@@ -9,6 +9,7 @@ const directRoot = path.join(projectRoot, "public", "direct");
 const { pageRoutes, renderPage } = policyPages;
 const pageFunctions = {
   "/api/create-order": path.join(projectRoot, "functions", "api", "create-order.js"),
+  "/api/check-order": path.join(projectRoot, "functions", "api", "check-order.js"),
   "/api/complete": path.join(projectRoot, "functions", "api", "complete.js")
 };
 

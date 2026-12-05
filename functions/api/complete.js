@@ -1,3 +1,5 @@
+import { razorpayGet, validOrder, validUpiPayment } from "../../server/payment-verification.mjs";
+
 const json = (body, status = 200) => new Response(JSON.stringify(body), {
   status,
   headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }
@@ -14,23 +16,6 @@ function equalHex(left, right) {
     difference |= left.toLowerCase().charCodeAt(index) ^ right.toLowerCase().charCodeAt(index);
   }
   return difference === 0;
-}
-
-async function razorpayGet(path, env) {
-  const response = await fetch(`https://api.razorpay.com/v1${path}`, {
-    headers: {
-      Authorization: `Basic ${btoa(`${env.RAZORPAY_KEY_ID}:${env.RAZORPAY_KEY_SECRET}`)}`
-    }
-  });
-  let data;
-  try {
-    data = await response.json();
-  } catch (error) {
-    console.error("Razorpay returned an invalid verification response:", error);
-    throw new Error("Payment verification is temporarily unavailable.");
-  }
-  if (!response.ok) throw new Error("Payment verification is temporarily unavailable.");
-  return data;
 }
 
 export async function onRequestPost({ request, env }) {
@@ -93,14 +78,10 @@ export async function onRequestPost({ request, env }) {
     return json({ error: error.message }, 502);
   }
 
-  if (order?.id !== orderId || order.amount !== 4900 || order.currency !== "INR" ||
-      order.notes?.template !== template) {
+  if (!validOrder(order, orderId, template)) {
     return json({ error: "Payment is not confirmed for this template yet." }, 409);
   }
-  if (payment?.id !== paymentId || payment.order_id !== orderId ||
-      !["captured", "authorized"].includes(payment.status) ||
-      payment.amount !== 4900 || payment.currency !== "INR" ||
-      payment.method !== "upi" || payment.amount_refunded !== 0) {
+  if (payment?.id !== paymentId || !validUpiPayment(payment, orderId)) {
     return json({ error: "A valid UPI payment could not be confirmed." }, 409);
   }
 

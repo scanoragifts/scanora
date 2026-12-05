@@ -3,15 +3,14 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { createHmac } = require("node:crypto");
-const { readFileSync } = require("node:fs");
 const path = require("node:path");
+const { pathToFileURL } = require("node:url");
 
 const secret = "pages-test-secret";
 
 async function loadFunction(name) {
   const filename = path.join(__dirname, "..", "functions", "api", name);
-  const source = readFileSync(filename, "utf8");
-  return import(`data:text/javascript;base64,${Buffer.from(source).toString("base64")}`);
+  return import(pathToFileURL(filename).href);
 }
 
 function request(body) {
@@ -187,6 +186,7 @@ test("Pages completion verifies a signed UPI payment and rejects invalid payment
       }),
       env: { RAZORPAY_KEY_ID: "rzp_test_id", RAZORPAY_KEY_SECRET: secret }
     });
+
     assert.deepEqual(calls.sort(), [
       `https://api.razorpay.com/v1/orders/${orderId}`,
       `https://api.razorpay.com/v1/payments/${paymentId}`
@@ -207,4 +207,79 @@ test("Pages completion verifies a signed UPI payment and rejects invalid payment
   } finally {
     globalThis.fetch = previousFetch;
   }
+});
+
+test("Pages automatic order checks verify payments without exposing provider details", async () => {
+  const { onRequestPost } = await loadFunction("check-order.js");
+  const previousFetch = globalThis.fetch;
+  const env = { RAZORPAY_KEY_ID: "rzp_test_id", RAZORPAY_KEY_SECRET: secret };
+  async function check({ payment = {}, order = {}, items, providerStatus = 200, template = "gift" } = {}) {
+    globalThis.fetch = async (url, options) => {
+      assert.match(options.headers.Authorization, /^Basic /);
+      assert.ok(options.signal);
+      const payments = items || [{
+        id: "pay_test123", order_id: "order_test123", status: "captured",
+        amount: 4900, currency: "INR", method: "upi", amount_refunded: 0,
+        email: "customer@example.test", contact: "919876543210", ...payment
+      }];
+      const data = url.endsWith("/payments")
+        ? { count: payments.length, items: payments }
+        : { id: "order_test123", amount: 4900, currency: "INR", status: "paid",
+          notes: { template }, ...order };
+      return new Response(JSON.stringify(data), { status: providerStatus });
+    };
+    return onRequestPost({ request: request({ order_id: "order_test123", template_type: template }), env });
+  }
+  try {
+    for (const template of ["gift", "wedding"]) {
+      for (const status of ["captured", "authorized"]) {
+        const response = await check({ template, payment: { status } });
+        assert.equal(response.status, 200);
+        assert.equal(response.headers.get("Cache-Control"), "no-store");
+        assert.deepEqual(await response.json(), { state: "paid", order_id: "order_test123" });
+      }
+    }
+    for (const payment of [
+      { amount: 4901 }, { currency: "USD" }, { method: "card" },
+      { amount_refunded: 100 }, { status: "refunded" }, { id: "invalid" }
+    ]) {
+      assert.equal((await check({ payment })).status, 409);
+    }
+    for (const order of [
+      { id: "order_other" }, { amount: 3900 }, { currency: "USD" }, { notes: { template: "wedding" } }
+    ]) {
+      assert.equal((await check({ order })).status, 409);
+    }
+    assert.equal((await check({ payment: { order_id: "order_other" } })).status, 502);
+    assert.equal((await check({ providerStatus: 503 })).status, 502);
+    assert.equal((await check({ order: { status: "unknown" } })).status, 502);
+    for (const [options, state] of [
+      [{ items: [], order: { status: "created" } }, "unpaid"],
+      [{ payment: { status: "failed" }, order: { status: "attempted" } }, "unpaid"],
+      [{ items: [], order: { status: "attempted" } }, "pending"],
+      [{ payment: { status: "created" }, order: { status: "attempted" } }, "pending"]
+    ]) {
+      const response = await check(options);
+      assert.equal(response.status, 200);
+      assert.deepEqual(await response.json(), { state, order_id: "order_test123" });
+    }
+  } finally { globalThis.fetch = previousFetch; }
+});
+
+test("Pages automatic order checks reject invalid input before contacting Razorpay", async () => {
+  const { onRequestPost } = await loadFunction("check-order.js");
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = async () => { throw new Error("Invalid input must not contact Razorpay."); };
+  try {
+    for (const body of [
+      {}, { order_id: "order_bad/path", template_type: "gift" },
+      { order_id: "order_test123", template_type: "business" },
+      { order_id: "order_test123", template_type: "unknown" }
+    ]) {
+      assert.equal((await onRequestPost({ request: request(body), env: {} })).status, 400);
+    }
+    assert.equal((await onRequestPost({
+      request: request({ order_id: "order_test123", template_type: "wedding" }), env: {}
+    })).status, 503);
+  } finally { globalThis.fetch = previousFetch; }
 });
