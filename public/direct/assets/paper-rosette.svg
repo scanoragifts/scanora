@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <g stroke="#c4a49c" stroke-width=".6" stroke-linejoin="round">
+    <path d="M60 60 60 3l28.5 7.6Z" fill="#f6e8dc"/>
+    <path d="m60 60 28.5-49.4 20.9 20.9Z" fill="#dcbcc0"/>
+    <path d="m60 60 49.4-28.5L117 60Z" fill="#f5e1d8"/>
+    <path d="M60 60h57l-7.6 28.5Z" fill="#d4b0ba"/>
+    <path d="m60 60 49.4 28.5-20.9 20.9Z" fill="#f8eade"/>
+    <path d="m60 60 28.5 49.4L60 117Z" fill="#dcbcc0"/>
+    <path d="M60 60v57l-28.5-7.6Z" fill="#f5e1d8"/>
+    <path d="m60 60-28.5 49.4-20.9-20.9Z" fill="#d4b0ba"/>
+    <path d="M60 60 10.6 88.5 3 60Z" fill="#f8eade"/>
+    <path d="M60 60H3l7.6-28.5Z" fill="#dcbcc0"/>
+    <path d="M60 60 10.6 31.5l20.9-20.9Z" fill="#f5e1d8"/>
+    <path d="M60 60 31.5 10.6 60 3Z" fill="#d4b0ba"/>
+    <circle cx="60" cy="60" r="7" fill="#fff5e9"/>
+    <circle cx="60" cy="60" r="3" fill="#d7b8a4" stroke="none"/>
+  </g>
+</svg>

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="180" height="140" viewBox="0 0 180 140" fill="none">
+  <defs>
+    <linearGradient id="paper" x1="52" y1="50" x2="135" y2="125" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#fffaf5"/>
+      <stop offset="1" stop-color="#ffe2e6"/>
+    </linearGradient>
+    <linearGradient id="rose" x1="44" y1="29" x2="139" y2="114" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#ff9eae"/>
+      <stop offset="1" stop-color="#fa6788"/>
+    </linearGradient>
+  </defs>
+  <g transform="rotate(-7 90 72)">
+    <rect x="39" y="28" width="108" height="101" rx="17" fill="#d55c7e" opacity=".17"/>
+    <rect x="33" y="22" width="108" height="101" rx="17" fill="url(#rose)"/>
+    <path d="M37 56h100v49a14 14 0 0 1-14 14H51a14 14 0 0 1-14-14V56Z" fill="url(#paper)"/>
+    <path d="M48 30h68" stroke="#ffcbd4" stroke-width="4" stroke-linecap="round"/>
+    <path d="M60 17v20m54-20v20" stroke="#c34e72" stroke-width="10" stroke-linecap="round"/>
+    <path d="M58 15v20m54-20v20" stroke="#ffe0e4" stroke-width="6" stroke-linecap="round"/>
+    <path d="M87 104 69 87c-12-12 5-27 18-13 13-14 30 1 18 13l-18 17Z" fill="url(#rose)"/>
+    <path d="M74 81c0-5 5-7 9-5" stroke="#ffcbd4" stroke-width="3" stroke-linecap="round"/>
+  </g>
+  <path d="m146 14 2 7 7 2-7 2-2 7-2-7-7-2 7-2 2-7Z" fill="#d7a47f"/>
+</svg>
