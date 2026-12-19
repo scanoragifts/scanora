@@ -1,5 +1,7 @@
 "use strict";
 
+import { makeGiftCard } from "./gift-card.js";
+
 const form = document.getElementById("create-form");
 const errorNode = document.getElementById("form-error");
 const purchase = document.getElementById("purchase");
@@ -84,6 +86,9 @@ let checkoutOpen = false;
 let purchaseBusy = false;
 let unlockedGift;
 let paymentMessage = "";
+let giftCardFile;
+let giftCardObjectUrl;
+let giftCardRevision = 0;
 const delayedPaymentMessage = "Payment confirmation is taking a little longer. Please try again shortly, or contact us if you were charged.";
 let giftUnlocked = false;
 let price = 49;
@@ -225,6 +230,27 @@ function loadCheckout() {
     script.onerror = fail;
     script.onload = () => {
       if (typeof window.Razorpay !== "function") { fail(); return; }
+      clearTimeout(timeout);
+      resolve();
+    };
+    document.head.appendChild(script);
+  });
+}
+function loadCashfree() {
+  if (typeof window.Cashfree === "function") return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "https://sdk.cashfree.com/js/v3/cashfree.js";
+    const fail = () => {
+      clearTimeout(timeout);
+      script.onload = script.onerror = null;
+      script.remove();
+      reject(new Error("The secure checkout could not load. Check your connection and try again."));
+    };
+    const timeout = setTimeout(fail, 15000);
+    script.onerror = fail;
+    script.onload = () => {
+      if (typeof window.Cashfree !== "function") { fail(); return; }
       clearTimeout(timeout);
       resolve();
     };
@@ -383,31 +409,70 @@ function saveUnlocked(url, paymentId, order) {
 async function showResult(url, { paymentId = "", order = null, restore = false } = {}) {
   if (!validGiftUrl(url)) throw new Error("The returned gift link is invalid.");
   const giftUrl = new URL(url, location.origin).href;
-  unlockedGift = await window.ScanoraGiftCodec.decode(decodeURIComponent(new URL(giftUrl).hash.slice(1)));
-  const niche = unlockedGift.template === "wedding" ? "wedding" : "gift";
+  const gift = await window.ScanoraGiftCodec.decode(decodeURIComponent(new URL(giftUrl).hash.slice(1)));
+  unlockedGift = gift;
+  const revision = ++giftCardRevision;
+  giftCardFile = undefined;
+  if (giftCardObjectUrl) URL.revokeObjectURL(giftCardObjectUrl);
+  giftCardObjectUrl = undefined;
+  document.getElementById("share-gift-card").disabled = true;
+  document.getElementById("download-gift-card").hidden = true;
+  document.getElementById("gift-card-preview").hidden = true;
+  document.getElementById("gift-card-status").textContent = "";
+  const niche = gift.template === "wedding" ? "wedding" : "gift";
+  const isWish = niche === "gift";
   document.getElementById("gift-url").value = giftUrl;
   document.getElementById("open-gift").href = giftUrl;
   document.getElementById("whatsapp").href =
     `https://wa.me/?text=${encodeURIComponent(`${niche === "wedding" ? "Our wedding invitation is here:" :
       "A little something, just for you:"} ${giftUrl}`)}`;
+  document.getElementById("whatsapp").textContent = isWish ? "Send link on WhatsApp" : "Share on WhatsApp";
+  document.getElementById("whatsapp").className = isWish ? "secondary" : "primary";
+  document.getElementById("gift-card-result").hidden = !isWish;
+  document.getElementById("result-description").textContent = isWish
+    ? "Your gift is ready to send."
+    : "Save your link or download the QR code, then share it with your loved ones.";
+  document.getElementById("result-privacy").textContent = isWish
+    ? "Anyone with the gift image or link can open and share the gift."
+    : "Anyone with the link can open and share the gift.";
   document.getElementById("result-title").textContent = niche === "wedding"
     ? "Your invitation is ready." : "Your little universe is ready.";
   document.getElementById("result").hidden = false;
   giftUnlocked = previewed
-    ? JSON.stringify(unlockedGift) === JSON.stringify(await window.ScanoraGiftCodec.decode(previewed.token))
+    ? JSON.stringify(gift) === JSON.stringify(await window.ScanoraGiftCodec.decode(previewed.token))
     : !fixedNiche || niche === fixedNiche;
   purchase.hidden = !previewed || giftUnlocked;
   document.getElementById("result-error").textContent = "";
   if (!restore) saveUnlocked(giftUrl, paymentId, order);
-  await renderQr(giftUrl).catch((error) => {
-    console.error("Could not generate the gift QR code:", error);
+  const qrActions = document.getElementById("qr-actions");
+  if (qrActions) qrActions.hidden = isWish;
+  await (isWish ? renderGiftCard(giftUrl, gift, revision) : renderQr(giftUrl)).catch((error) => {
+    console.error("Could not generate the share image:", error);
+    if (revision !== giftCardRevision) return;
     document.getElementById("result-error").textContent =
-      "Your link is ready, but the QR code could not be generated. Copy or share the link above.";
+      isWish ? `${error.message} Your gift link is ready to share.`
+        : "Your link is ready, but the QR code could not be generated. Copy or share the link above.";
   });
   document.getElementById("result").scrollIntoView({ behavior: "smooth" });
 }
+async function renderGiftCard(url, gift, revision) {
+  const share = document.getElementById("share-gift-card");
+  const download = document.getElementById("download-gift-card");
+  const { canvas, blob } = await makeGiftCard(url, gift, window.ScanoraQRCode);
+  if (revision !== giftCardRevision) return;
+  const preview = document.getElementById("gift-card-preview");
+  preview.width = canvas.width;
+  preview.height = canvas.height;
+  preview.getContext("2d").drawImage(canvas, 0, 0);
+  preview.hidden = false;
+  giftCardFile = new File([blob], "scanora-gift.png", { type: "image/png" });
+  giftCardObjectUrl = URL.createObjectURL(blob);
+  download.href = giftCardObjectUrl;
+  download.hidden = false;
+  share.disabled = false;
+}
 async function renderQr(url) {
-  const resultActions = document.querySelector("#result .actions");
+  const resultActions = document.getElementById("whatsapp").closest(".actions");
   let qrActions = document.getElementById("qr-actions");
   if (!qrActions) {
     qrActions = document.createElement("div");
@@ -429,17 +494,51 @@ async function renderQr(url) {
     qrActions.append(canvas, download);
     resultActions.after(qrActions);
   }
+  qrActions.hidden = false;
   await window.ScanoraQRCode.toCanvas(document.getElementById("gift-qr"), url, {
     width: 240,
     margin: 2,
     errorCorrectionLevel: "M"
   });
 }
+document.getElementById("share-gift-card").addEventListener("click", async () => {
+  const status = document.getElementById("gift-card-status");
+  const url = document.getElementById("gift-url").value;
+  if (!giftCardFile) {
+    status.textContent = "Your gift image is not ready yet. You can still send the link below.";
+    return;
+  }
+  const shareData = {
+    files: [giftCardFile],
+    text: `A little surprise, made just for you. Open it here: ${url}`
+  };
+  let canShare = false;
+  try {
+    canShare = typeof navigator.share === "function" &&
+      typeof navigator.canShare === "function" && navigator.canShare(shareData);
+  } catch (error) {
+    console.error("Could not check image sharing support:", error);
+  }
+  if (!canShare) {
+    status.textContent = "Download the gift image, then attach it in WhatsApp. Use “Send link on WhatsApp” to send the link too.";
+    return;
+  }
+  try {
+    await navigator.share(shareData);
+    status.textContent = "If the link wasn't included with the image, send it using “Send link on WhatsApp” below.";
+  } catch (error) {
+    if (error.name === "AbortError") return;
+    console.error("Could not share the gift image:", error);
+    status.textContent = "Could not open sharing. Download the image and attach it in WhatsApp, then send the link too.";
+  }
+});
 function setPendingOrder(order) {
   pendingOrder = order;
-  if (writeStored(recoveryKey, JSON.stringify(order)) === 0) {
+  const saved = writeStored(recoveryKey, JSON.stringify(order));
+  if (saved === 0) {
     errorNode.textContent = "Please keep checkout open until your gift link appears; this browser could not save your checkout details.";
   }
+  return saved;
 }
 function clearRecovery() {
   removeStored(recoveryKey);
@@ -493,7 +592,7 @@ function checkPendingPayment() {
       if (attempt) await new Promise((resolve) => setTimeout(resolve, 1500));
       let data;
       try {
-        data = await api("/api/check-order", {
+        data = await api(order.provider === "cashfree" ? "/api/cashfree-check-order" : "/api/check-order", {
           order_id: order.orderId,
           template_type: order.templateType || templateTypeFor(order.niche)
         });
@@ -504,7 +603,8 @@ function checkPendingPayment() {
         }
         throw error;
       }
-      if (data.order_id !== order.orderId || !["paid", "pending", "unpaid"].includes(data.state)) {
+      if (data.order_id !== order.orderId || !["paid", "pending", "unpaid", "expired"].includes(data.state) ||
+          (data.state === "expired" && order.provider !== "cashfree")) {
         throw new Error("The payment service returned an invalid checkout status.");
       }
       if (data.state === "paid") {
@@ -513,6 +613,13 @@ function checkPendingPayment() {
         return "paid";
       }
       if (data.state === "unpaid") return "unpaid";
+      if (data.state === "expired") {
+        if (pendingOrder?.orderId === order.orderId) {
+          clearRecovery();
+          pendingOrder = undefined;
+        }
+        return "expired";
+      }
     }
     return "pending";
   })().finally(() => { paymentCheck = undefined; });
@@ -635,6 +742,22 @@ async function launchCheckout(order, giftForCheckout) {
   if (giftForCheckout) updateSummary(giftForCheckout);
   checkoutOpen = true;
   checkout.open();
+}
+async function launchCashfree(order, giftForCheckout) {
+  await loadCashfree();
+  if (!setPendingOrder(order)) {
+    throw new Error("Please enable browser storage before paying so your gift can be restored after checkout.");
+  }
+  if (giftForCheckout) updateSummary(giftForCheckout);
+  checkoutOpen = true;
+  const cashfree = window.Cashfree({ mode: order.mode });
+  const result = await cashfree.checkout({ paymentSessionId: order.paymentSessionId, redirectTarget: "_self" });
+  checkoutOpen = false;
+  if (result?.error) {
+    console.error("Cashfree checkout could not open:", result.error.code || "checkout error");
+    throw new Error("The secure checkout could not open. Please try again.");
+  }
+  await checkPaymentAutomatically();
 }
 async function restoreUnlocked() {
   const stored = readStored(unlockedKey);
@@ -785,19 +908,29 @@ purchase.addEventListener("click", async () => {
       }
       if (previewed !== giftForCheckout) throw new Error("Your details changed. Please preview your gift again.");
       if (pendingOrder?.template === giftForCheckout.template) {
-        await launchCheckout({ ...pendingOrder, giftToken: giftForCheckout.token }, giftForCheckout);
+        const order = { ...pendingOrder, giftToken: giftForCheckout.token };
+        if (order.provider === "cashfree") await launchCashfree(order, giftForCheckout);
+        else await launchCheckout(order, giftForCheckout);
         return;
       }
     }
-    await loadCheckout();
+    const phone = document.getElementById("checkout-phone");
+    if (!phone.reportValidity()) return;
+    await loadCashfree();
     if (previewed !== giftForCheckout) throw new Error("Your details changed. Please preview your gift again.");
-    const order = await api("/api/create-order", { ref: shopRef, templateType: templateTypeFor(nicheSelect.value) });
-    if (typeof order.order_id !== "string" || typeof order.key_id !== "string") {
+    const order = await api("/api/cashfree-create-order", {
+      ref: shopRef, templateType: templateTypeFor(nicheSelect.value), phone: phone.value
+    });
+    if (!/^sc_[a-f0-9]{32}$/.test(order.order_id || "") ||
+        typeof order.payment_session_id !== "string" || !order.payment_session_id.startsWith("session_") ||
+        !["sandbox", "production"].includes(order.mode)) {
       throw new Error("The payment service returned an invalid order.");
     }
     const paymentOrder = {
+      provider: "cashfree",
       orderId: order.order_id,
-      keyId: order.key_id,
+      paymentSessionId: order.payment_session_id,
+      mode: order.mode,
       amount: 4900,
       currency: "INR",
       niche: nicheSelect.value,
@@ -806,7 +939,7 @@ purchase.addEventListener("click", async () => {
       shopRef,
       giftToken: giftForCheckout.token
     };
-    await launchCheckout(paymentOrder, giftForCheckout);
+    await launchCashfree(paymentOrder, giftForCheckout);
   } catch (error) {
     console.error("Could not continue checkout:", error);
     checkoutOpen = false;

@@ -29,11 +29,11 @@ retains its own paper background.
 
 The site has no user accounts or gift-content database. Preview rendering,
 AES-GCM URL encoding, final gift rendering, and QR generation happen in the
-browser. Cloudflare Pages serves the static site and runs three short-lived Pages
-Functions only for Razorpay order creation, signed payment completion and
-automatic saved-order verification.
+browser. Cloudflare Pages serves the static site and runs short-lived Pages
+Functions for Cashfree order creation and saved-order verification, and
+retains the Razorpay functions for legacy orders.
 There is no maintained application server; the Pages Functions still make
-Razorpay API requests when a customer pays or recovers a payment.
+payment-provider API requests when a customer pays or recovers a payment.
 
 ## Local development
 
@@ -46,8 +46,9 @@ npm run dev
 
 Open the Vite URL (normally http://127.0.0.1:5173). The dev server rewrites
 `/g` and `/preview` to the gift renderer and runs the Pages Function handlers
-locally. Add test credentials to the ignored `.env` file to exercise Razorpay
-requests; never use live credentials for local testing.
+locally. Add sandbox credentials to the ignored `.env` file to exercise Cashfree
+requests; never use live credentials for local testing. The configured return
+origin must be an HTTPS origin whitelisted with Cashfree.
 
 To create the production Pages output:
 
@@ -70,11 +71,21 @@ Connect the repository to a Cloudflare Pages project and set:
 - **Build output directory:** `dist`
 - **Functions directory:** `functions` at the repository root (the default)
 
-Set `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` as encrypted Pages environment
-variables for both Preview and Production as appropriate. Do not prefix secrets
-with `VITE_`, because Vite would expose those variables to browser code. Use
-Razorpay test credentials first and verify payment completion and recovery
-before enabling live credentials.
+Configure these Pages environment variables separately for Preview and Production:
+
+- `CASHFREE_CLIENT_ID` and `CASHFREE_CLIENT_SECRET`: Cashfree API credentials;
+  enter them directly in Cloudflare as encrypted secrets, never in source control.
+- `CASHFREE_ENV`: `sandbox` or `production`, matching the credentials.
+- `CASHFREE_RETURN_ORIGIN`: the exact whitelisted HTTPS origin without a
+  trailing slash, for example `https://scanoragifts.pages.dev`.
+- `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET`: retain the existing credentials
+  while recovery of legacy Razorpay orders is required.
+
+Do not prefix secrets with `VITE_`, because Vite would expose them to browser
+code. Whitelist each checkout domain in the Cashfree dashboard. Before enabling
+live credentials, test on a whitelisted sandbox deployment: mobile UPI intent,
+desktop UPI QR, cancellation, delayed confirmation, and same-browser recovery.
+Then verify a controlled real payment with the production configuration.
 
 The Pages deployment does not require the Express server, PostgreSQL, or a
 Cloudflare Worker configuration file. `server/direct-pages.cjs` and
@@ -87,29 +98,32 @@ is local build and test tooling; it is not deployed.
 1. The visitor selects a template, enters details, and previews it for free.
    The form draft and optional `?ref=SHOP101` referral are kept in
    `sessionStorage`.
-2. The browser requests a fixed ₹49 / 4900 paise INR Razorpay order from
-   `/api/create-order`. The order notes include the referral and template for
-   Razorpay exports; Scanora does not store a commission or customer database.
-3. Razorpay Checkout is configured for UPI Intent and QR without prefilling
-   customer details. Razorpay may request contact information. The Pages
-   completion function requires and verifies the Checkout signature and checks
-   the order, authorized or captured payment, amount, refund status, and method.
-4. After verification, the browser uses the preview's encrypted gift URL,
-   generates a QR code locally, and displays Copy Link, WhatsApp
-   Share, Open Gift, and Download QR actions. The unlocked result is saved in
-   local and session storage for same-browser refresh/recovery.
-5. Saved checkout details are checked automatically through `/api/check-order`
-   on return, after checkout dismissal, and when connectivity or page visibility
-   returns. Provider-side checks also handle a lost Checkout callback. The
-   function fetches the order and its payments using server credentials and
-   applies the same payment checks as signed completion; it returns only an
-   order reference and `paid`, `pending` or `unpaid` state, never provider
-   customer details. Pending states and temporary failures receive bounded
-   retries. Unknown or failed verification never creates another checkout.
+2. The customer enters a mobile number. `/api/cashfree-create-order` creates a
+   fixed ₹49 INR UPI-only Cashfree order with the phone number, referral and
+   template. Scanora does not store a commission or customer database.
+3. The browser saves the order and gift token before redirecting to Cashfree's
+   hosted checkout. `/api/cashfree-check-order` checks the matching order,
+   captured UPI payment, amount, currency, template and refunds with Cashfree.
+   The redirect alone is not proof of payment.
+4. After verification, the browser uses the preview's encrypted gift URL.
+   Wish gifts get a personalised downloadable PNG card containing the wish
+   and a locally generated QR code. On browsers supporting file sharing, the
+   native share sheet sends the PNG and link together; select WhatsApp and check
+   that the link was included. Otherwise download the image, attach it in
+   WhatsApp and send the link separately. If a link is too long for a QR code,
+   an explicit message offers the link instead. Wedding Invitations retain
+   their existing downloadable QR and sharing actions. The unlocked result is
+   saved in local and session storage for same-browser refresh/recovery.
+5. Saved checkout details are checked automatically on return and when
+   connectivity or page visibility returns. The Cashfree check returns only an
+   order reference and `paid`, `pending`, `unpaid` or `expired` state, never
+   provider customer details. Pending states and temporary failures receive
+   bounded retries. Unknown or failed verification never creates another checkout.
    Unpaid orders for the same template resume with the current preview;
    changing templates creates a new order only after confirming the earlier
-   order is unpaid. Already-paid orders restore their original gift token.
-   There is no recovery panel or manual recovery action.
+   order is unpaid. Already-paid orders restore their original gift token. Legacy
+   Razorpay orders use `/api/check-order` and `/api/complete`. Recovery requires
+   the original browser's saved data; there is no server-side gift backup.
 
 Shop links can select the form directly with `?t=u` (Wish) or `?t=w`
 (Invitation). Add a referral with, for example,

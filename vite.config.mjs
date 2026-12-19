@@ -8,6 +8,8 @@ const projectRoot = path.dirname(fileURLToPath(import.meta.url));
 const directRoot = path.join(projectRoot, "public", "direct");
 const { pageRoutes, renderPage } = policyPages;
 const pageFunctions = {
+  "/api/cashfree-create-order": path.join(projectRoot, "functions", "api", "cashfree-create-order.js"),
+  "/api/cashfree-check-order": path.join(projectRoot, "functions", "api", "cashfree-check-order.js"),
   "/api/create-order": path.join(projectRoot, "functions", "api", "create-order.js"),
   "/api/check-order": path.join(projectRoot, "functions", "api", "check-order.js"),
   "/api/complete": path.join(projectRoot, "functions", "api", "complete.js")

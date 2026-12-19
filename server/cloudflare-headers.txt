@@ -1,6 +1,6 @@
 /*
   Cache-Control: no-store
-  Content-Security-Policy: default-src 'self'; base-uri 'self'; font-src 'self'; form-action 'self' https://api.razorpay.com; frame-ancestors 'none'; img-src 'self' data: https://*.razorpay.com; object-src 'none'; script-src 'self' https://checkout.razorpay.com; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.razorpay.com https://lumberjack.razorpay.com; frame-src https://api.razorpay.com https://checkout.razorpay.com
+  Content-Security-Policy: default-src 'self'; base-uri 'self'; font-src 'self'; form-action 'self' https://api.razorpay.com https://*.cashfree.com; frame-ancestors 'none'; img-src 'self' data: https://*.razorpay.com https://*.cashfree.com; object-src 'none'; script-src 'self' https://checkout.razorpay.com https://sdk.cashfree.com; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.razorpay.com https://lumberjack.razorpay.com https://*.cashfree.com; frame-src https://api.razorpay.com https://checkout.razorpay.com https://*.cashfree.com
   Referrer-Policy: no-referrer
   X-Content-Type-Options: nosniff
   X-Frame-Options: SAMEORIGIN

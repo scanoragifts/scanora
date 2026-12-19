@@ -75,6 +75,10 @@
         <div><dt>Date:</dt><dd id="checkout-date"></dd></div>
         <div id="checkout-letter-row" hidden><dt>Letter:</dt><dd><p id="checkout-letter" class="checkout-letter-preview"></p><button id="checkout-letter-toggle" class="checkout-letter-toggle" type="button" aria-expanded="false" aria-controls="checkout-letter" hidden>Read more</button></dd></div>
       </dl>
+      <label class="checkout-phone">Mobile number for payment
+        <input id="checkout-phone" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="10" pattern="[6-9][0-9]{9}" placeholder="10-digit mobile number" required>
+        <span class="hint">Cashfree requires your mobile number to process the payment.</span>
+      </label>
       <label class="policy-acknowledgement"><input id="policy-accept" type="checkbox" required><span>I'm 18+ and agree to the <a href="/terms" target="_blank" rel="noopener noreferrer" aria-label="Terms and Conditions (opens in a new tab)">Terms</a> &amp; <a href="/refunds" target="_blank" rel="noopener noreferrer" aria-label="Cancellation and Refund Policy (opens in a new tab)">Refunds</a>, and have read the <a href="/privacy" target="_blank" rel="noopener noreferrer" aria-label="Privacy Policy (opens in a new tab)">Privacy Policy</a>.</span></label>
       <div class="checkout-actions">
         <button class="primary purchase" id="purchase" type="button" hidden>Pay ₹49 &amp; unlock gift</button>
@@ -85,10 +89,16 @@
     <p class="error" id="form-error" role="alert"></p>
     <section id="result" class="card result" hidden aria-labelledby="result-title">
       <p class="eyebrow">READY TO SHARE</p><h2 id="result-title">Your little universe is ready.</h2>
-      <p>Save your link or download the QR code, then share it with your loved ones.</p>
+      <p id="result-description">Save your link or download the QR code, then share it with your loved ones.</p>
+      <div id="gift-card-result" class="gift-card-result" hidden>
+        <canvas id="gift-card-preview" aria-label="Your personalised gift card with a QR code to open the surprise" hidden></canvas>
+        <p>Send this image with its link so your loved one can scan the card or open it on the same phone.</p>
+        <div class="actions"><button id="share-gift-card" class="primary" type="button" disabled>Share gift image</button><a id="download-gift-card" class="secondary" download="scanora-gift.png" hidden>Download gift image</a></div>
+        <p id="gift-card-status" class="hint" role="status"></p>
+      </div>
       <label>Gift link<input id="gift-url" readonly></label>
       <div class="actions"><a id="whatsapp" class="primary" target="_blank" rel="noopener noreferrer">Share on WhatsApp</a><button id="copy" class="secondary" type="button">Copy link</button><a id="open-gift" class="secondary" target="_blank" rel="noopener noreferrer">Open gift</a></div>
-      <p class="hint">Anyone with the link can open and share the gift.</p>
+      <p id="result-privacy" class="hint">Anyone with the link can open and share the gift.</p>
       <p class="error" id="result-error" role="alert"></p>
     </section>
   </main>
