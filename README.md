@@ -81,15 +81,13 @@ Configure these Pages environment variables separately for Preview and Productio
 - `CASHFREE_ENV`: `sandbox` or `production`, matching the credentials.
 - `CASHFREE_RETURN_ORIGIN`: the exact whitelisted HTTPS origin without a
   trailing slash, for example `https://scanoragifts.pages.dev`.
-- `CASHFREE_CUSTOMER_PHONE`: a 10-digit placeholder approved by Cashfree for
-  this account and environment; configure it server-side. There is no default,
-  and new orders will fail if it is missing or invalid.
 - `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET`: retain the existing credentials
   while recovery of legacy Razorpay orders is required.
 
 Do not prefix secrets with `VITE_`, because Vite would expose them to browser
-code. Confirm with Cashfree which placeholder is permitted and whether it receives
-SMS or OTPs; do not use an arbitrary third party's number. Cashfree's hosted
+code. The application sends `9999999999` as the customer phone placeholder.
+Confirm with Cashfree that this number is permitted and whether it receives
+SMS or OTPs; it must not be used if it belongs to a third party. Cashfree's hosted
 checkout may still ask the customer for information. Before enabling live
 credentials, whitelist each checkout domain in the Cashfree dashboard and test
 on a sandbox deployment: mobile UPI intent, desktop UPI QR, cancellation,
@@ -109,7 +107,7 @@ is local build and test tooling; it is not deployed.
    The form draft and optional `?ref=SHOP101` referral are kept in
    `sessionStorage`.
 2. `/api/cashfree-create-order` creates a fixed ₹1 INR UPI-only Cashfree order
-   with the configured phone placeholder, referral and template; Scanora does
+   with the fixed phone placeholder, referral and template; Scanora does
    not request the customer's phone number. Scanora does not store a commission
    or customer database.
 3. The browser saves the order and gift token before redirecting to Cashfree's

@@ -13,9 +13,6 @@ export async function onRequestPost({ request, env }) {
   let origin;
   try {
     config = cashfreeConfig(env);
-    if (typeof env.CASHFREE_CUSTOMER_PHONE !== "string" || !/^\d{10}$/.test(env.CASHFREE_CUSTOMER_PHONE)) {
-      throw new Error("Cashfree customer phone placeholder is not configured.");
-    }
     const url = new URL(env.CASHFREE_RETURN_ORIGIN);
     if (url.protocol !== "https:" || url.origin !== env.CASHFREE_RETURN_ORIGIN) {
       throw new Error("Cashfree return origin must be an HTTPS origin.");
@@ -35,7 +32,7 @@ export async function onRequestPost({ request, env }) {
         order_id: id,
         order_amount: currentOrderAmount,
         order_currency: "INR",
-        customer_details: { customer_id: `c${crypto.randomUUID().replace(/-/g, "")}`, customer_phone: env.CASHFREE_CUSTOMER_PHONE },
+        customer_details: { customer_id: `c${crypto.randomUUID().replace(/-/g, "")}`, customer_phone: "9999999999" },
         order_meta: { return_url: returnUrl, payment_methods: "upi" },
         order_tags: { template: templateType, shop_ref: ref }
       })
