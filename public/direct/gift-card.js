@@ -85,10 +85,11 @@ export async function makeGiftCard(url, gift, qrCode) {
   const context = canvas.getContext("2d");
   if (!context) throw new Error("This browser could not create the gift image.");
 
+  const christmas = gift.template === "christmas";
   const background = context.createLinearGradient(0, 0, 1600, 2500);
-  background.addColorStop(0, "#452333");
-  background.addColorStop(0.55, "#713c4c");
-  background.addColorStop(1, "#38202e");
+  background.addColorStop(0, christmas ? "#11293b" : "#452333");
+  background.addColorStop(0.55, christmas ? "#295244" : "#713c4c");
+  background.addColorStop(1, christmas ? "#0b1c2a" : "#38202e");
   context.fillStyle = background;
   context.fillRect(0, 0, 1600, 2500);
   context.strokeStyle = "rgba(235, 201, 168, .55)";
@@ -96,7 +97,7 @@ export async function makeGiftCard(url, gift, qrCode) {
   roundRect(context, 56, 56, 1488, 2388, 42);
   context.stroke();
 
-  context.fillStyle = "#fff9f3";
+  context.fillStyle = christmas ? "#fff9eb" : "#fff9f3";
   roundRect(context, 100, 100, 1400, 2300, 20);
   context.fill();
   context.strokeStyle = "#e9cfc5";
@@ -104,20 +105,28 @@ export async function makeGiftCard(url, gift, qrCode) {
   roundRect(context, 126, 126, 1348, 2248, 10);
   context.stroke();
 
-  context.fillStyle = "#efd5d2";
-  flower(context, 172, 190, 74, 0.3);
-  flower(context, 1410, 236, 81, -0.3);
-  flower(context, 220, 2245, 65, 0.1);
-  flower(context, 1380, 2285, 66, 0.4);
-  context.fillStyle = "#f4e3df";
-  flower(context, 248, 150, 43, 0.2);
-  flower(context, 1350, 160, 46, 0.3);
+  if (christmas) {
+    context.fillStyle = "#bea36e";
+    context.font = "72px Georgia, serif";
+    for (const [x, y] of [[190, 200], [1400, 240], [230, 2245], [1375, 2280]]) {
+      context.fillText("✦", x, y);
+    }
+  } else {
+    context.fillStyle = "#efd5d2";
+    flower(context, 172, 190, 74, 0.3);
+    flower(context, 1410, 236, 81, -0.3);
+    flower(context, 220, 2245, 65, 0.1);
+    flower(context, 1380, 2285, 66, 0.4);
+    context.fillStyle = "#f4e3df";
+    flower(context, 248, 150, 43, 0.2);
+    flower(context, 1350, 160, 46, 0.3);
+  }
 
   context.textAlign = "center";
   context.textBaseline = "middle";
-  context.fillStyle = "#a26a73";
+  context.fillStyle = christmas ? "#58745b" : "#a26a73";
   context.font = '600 36px "DM Sans", sans-serif';
-  context.fillText("A LITTLE SOMETHING, MADE JUST FOR YOU", 800, 278);
+  context.fillText(christmas ? "A LITTLE CHRISTMAS MAGIC, JUST FOR YOU" : "A LITTLE SOMETHING, MADE JUST FOR YOU", 800, 278);
 
   context.strokeStyle = "#d7aeb0";
   context.lineWidth = 4;
@@ -140,7 +149,7 @@ export async function makeGiftCard(url, gift, qrCode) {
   context.font = '26px Georgia, serif';
   context.fillText("♥", 800, 441);
 
-  context.fillStyle = "#653747";
+  context.fillStyle = christmas ? "#234c3d" : "#653747";
   drawWish(context, gift.wish || "A little surprise for you");
   context.strokeStyle = "#e8d0ca";
   context.lineWidth = 2;

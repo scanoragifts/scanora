@@ -22,7 +22,7 @@
     return Uint8Array.from(binary, (character) => character.charCodeAt(0));
   }
   async function encode(gift) {
-    if (!["gift", "wedding"].includes(gift.template)) throw new Error("Please choose Wish or Invitation.");
+    if (!["gift", "wedding", "christmas"].includes(gift.template)) throw new Error("Please choose an available template.");
     const iv = crypto.getRandomValues(new Uint8Array(12));
     const cleartext = new TextEncoder().encode(JSON.stringify(gift));
     if (cleartext.length > 12000) throw new Error("Gift details are too long. Please shorten them.");

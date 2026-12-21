@@ -21,9 +21,9 @@ const pages = {
   "/about": {
     title: "Little moments, lasting gifts.",
     label: "About Scanora",
-    content: `<p class="policy-lead">Thoughtful digital Wish keepsakes and Wedding Invitations.</p>
+    content: `<p class="policy-lead">Thoughtful digital Wish keepsakes, Christmas gifts and Wedding Invitations.</p>
       <h2>What we offer</h2>
-      <p>Scanora offers personalised Wish keepsakes and Wedding Invitation pages with venue maps. A one-time purchase unlocks a shareable page link. It is a digital experience, not a physical product or medical service.</p>
+      <p>Scanora offers personalised Wish keepsakes, Christmas gifts and Wedding Invitation pages with venue maps. A one-time purchase unlocks a shareable page link. It is a digital experience, not a physical product or medical service.</p>
       <h2>Who operates Scanora</h2>
       <p>Scanora is independently operated by Ram Vanumu in Kakinada, Andhra Pradesh, India. The operator is responsible for customer support, delivery concerns and refund requests.</p>
       ${contact}
@@ -32,14 +32,15 @@ const pages = {
       <p><a href="/pricing">See exactly what the price includes</a> or <a href="/contact">contact us</a> with questions.</p>`
   },
   "/pricing": {
-    title: "A thoughtful page, one clear price.",
+    title: "A thoughtful page, clear pricing.",
     label: "Pricing",
-    content: `<p class="policy-price">&#8377;49 <span>INR, total per page</span></p>
+    content: `<p class="policy-price">From &#8377;1 <span>INR, total per page</span></p>
       <p class="policy-lead">One-time payment. Applicable taxes included. No subscription, renewal charge or delivery fee.</p>
       <h2>Included in your purchase</h2>
       <ul><li>A personalised Wish keepsake for &#8377;49.</li>
+      <li>A personalised Christmas gift for &#8377;1.</li>
       <li>A Wedding Invitation page with a venue map for &#8377;49.</li>
-      <li>A shareable encrypted link and WhatsApp sharing option. Wish gifts also include a personalised shareable image with a scannable QR code when the link fits; Wedding Invitations include a downloadable QR code.</li>
+      <li>A shareable encrypted link and WhatsApp sharing option. Wish and Christmas gifts also include a personalised shareable image with a scannable QR code when the link fits; Wedding Invitations include a downloadable QR code.</li>
       <li>Access to payment recovery on the original browser while its saved recovery information remains available.</li></ul>
       <h2>Free before payment</h2>
       <p>Personalisation and the complete preview are free. Paying unlocks the gift link for sharing. No account is required. Each additional gift requires a separate purchase.</p>
@@ -47,7 +48,7 @@ const pages = {
       <p>The heartbeat figure assumes 72 beats per minute for one heart; it is not measured or medically accurate. Timers depend on the date you enter and your device clock. See our <a href="/terms#estimates">calculation disclosures</a>.</p>
       <p>There is no fixed expiry on issued gift links, but we do not promise lifetime or uninterrupted hosting. The gift is viewed online. Save your link and read the <a href="/delivery">delivery and access details</a>.</p>
       <h2>Payments and refunds</h2>
-      <p>Payments are processed through Cashfree using UPI options offered at checkout. Every template costs &#8377;49. No extra Scanora fee is added at checkout. Any independently imposed bank or currency-conversion charge is outside our control.</p>
+      <p>Payments are processed through Cashfree using UPI options offered at checkout. Christmas gifts cost &#8377;1; Wish and Wedding pages cost &#8377;49 each. No extra Scanora fee is added at checkout. Any independently imposed bank or currency-conversion charge is outside our control.</p>
       <p>Confirmed duplicate charges and gifts we cannot deliver or fix are eligible for a refund. Change-of-mind refunds after successful personalised delivery are generally not offered, without affecting applicable consumer rights. Read the <a href="/refunds">full cancellation and refund policy</a>.</p>
       <p>For billing or receipt assistance, <a href="/contact">contact Scanora</a> with your order or payment reference.</p>
       <a class="primary" href="/">Create a free preview</a>`
@@ -86,7 +87,7 @@ const pages = {
     content: `<p class="policy-lead">These terms govern the Scanora website and digital gifts sold by Ram Vanumu, India. Please read them with our <a href="/privacy">Privacy Policy</a>, <a href="/refunds">Refund Policy</a> and <a href="/delivery">Digital Delivery Policy</a>.</p>
       <h2>1. Eligibility and your order</h2>
       <p>Purchasers must be at least 18 and legally able to enter a contract. You must provide accurate information and have permission to use any personal information or content included in a gift. You accept these terms at checkout before creating a payment order.</p>
-      <p>A purchase is for one personalised digital page at &#8377;49 total. There is no physical product, subscription or automatic renewal. See <a href="/pricing">current pricing</a>. Future price changes do not alter an already paid order.</p>
+      <p>A purchase is for one personalised digital page: &#8377;1 for Christmas gifts or &#8377;49 for Wish and Wedding pages. There is no physical product, subscription or automatic renewal. See <a href="/pricing">current pricing</a>. Future price changes do not alter an already paid order.</p>
       <h2>2. Personalisation and previews</h2>
       <p>Review names, spelling, dates, time, venue, message, links and preview before paying. Wish keepsakes include a default message when no personal letter is selected. An issued page is not automatically editable after payment. Contact support about mistakes; defects caused by Scanora remain subject to our refund policy and applicable consumer rights.</p>
       <p>Fonts, animations and layout may vary with device, browser, accessibility preferences and screen size. Reduced-motion settings may remove animation. Appearance differences alone are not a promise of exact pixel matching across devices.</p>
@@ -142,9 +143,9 @@ const pages = {
     content: `<p class="policy-lead">No physical shipment, courier, delivery charge or postal tracking applies. Your purchase is delivered on the website.</p>
       <h2>How and when delivery happens</h2>
       <ol><li>Create and review your free preview.</li>
-      <li>Accept the checkout terms and complete the one-time &#8377;49 payment through Cashfree.</li>
+      <li>Accept the checkout terms and complete the displayed one-time payment through Cashfree.</li>
       <li>After automatically checking the saved order and matching UPI payment directly with Cashfree, the website displays your shareable page link.</li>
-      <li>Save the complete link, then share it yourself using WhatsApp or another method. For a Wish gift, you can also share its personalised image; include the link so it can be opened on the same phone.</li></ol>
+      <li>Save the complete link, then share it yourself using WhatsApp or another method. For a Wish or Christmas gift, you can also share its personalised image; include the link so it can be opened on the same phone.</li></ol>
       <p>Delivery is normally available immediately after successful verification, but payment confirmation, network issues or service outages may cause delays. We do not automatically send gifts by email, SMS or WhatsApp, and we do not schedule delivery to a recipient. Using the WhatsApp sharing option is your choice.</p>
       <h2>If payment succeeds but no gift appears</h2>
       <p>Stay on or return to the website in the same browser. Saved checkout details are checked automatically with Cashfree, even if the browser did not receive the final Checkout response. A verified payment restores the original gift link; an unpaid checkout can resume through the normal Pay button. Pending or unavailable verification does not start another checkout. If confirmation remains delayed or you were charged without receiving a link, contact support before paying again. Do not clear browser/site data until you have saved your gift link.</p>

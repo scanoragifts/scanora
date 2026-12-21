@@ -299,7 +299,7 @@ test("Cashfree creates a fixed-price UPI order without exposing credentials", as
     assert.match(options.headers["x-idempotency-key"], /^[a-f0-9-]{36}$/);
     sent = JSON.parse(options.body);
     return new Response(JSON.stringify({
-      order_id: sent.order_id, order_amount: 49, order_currency: "INR",
+      order_id: sent.order_id, order_amount: sent.order_amount, order_currency: "INR",
       order_status: "ACTIVE", payment_session_id: "session_test"
     }));
   };
@@ -316,6 +316,13 @@ test("Cashfree creates a fixed-price UPI order without exposing credentials", as
     assert.deepEqual(await response.json(), {
       order_id: sent.order_id, payment_session_id: "session_test", mode: "sandbox"
     });
+    const christmas = await onRequestPost({
+      request: request({ templateType: "christmas", ref: "direct", phone: "9876543210" }), env
+    });
+    assert.equal(christmas.status, 201);
+    assert.equal(sent.order_amount, 1);
+    assert.equal(sent.order_tags.template, "christmas");
+    assert.equal(sent.order_meta.return_url, `https://scanora.test/?t=c&order_id=${sent.order_id}#purchase`);
     for (const phone of ["", "123", "1234567890", "abcdefghij"]) {
       assert.equal((await onRequestPost({
         request: request({ templateType: "gift", ref: "direct", phone }), env
@@ -325,6 +332,27 @@ test("Cashfree creates a fixed-price UPI order without exposing credentials", as
       request: request({ templateType: "gift", ref: "direct", phone: "9876543210" }),
       env: { ...env, CASHFREE_ENV: "invalid" }
     })).status, 503);
+  } finally { globalThis.fetch = previousFetch; }
+});
+
+test("Cashfree verifies Christmas payments at the server-set one rupee price", async () => {
+  const { onRequestPost } = await loadFunction("cashfree-check-order.js");
+  const previousFetch = globalThis.fetch;
+  const id = `sc_${"b".repeat(32)}`;
+  const env = { CASHFREE_CLIENT_ID: "id", CASHFREE_CLIENT_SECRET: "secret", CASHFREE_ENV: "sandbox" };
+  let amount = 1;
+  globalThis.fetch = async (url) => new Response(JSON.stringify(url.endsWith("/payments") ? [{
+    order_id: id, order_amount: amount, order_currency: "INR", payment_status: "SUCCESS",
+    is_captured: true, payment_group: "upi", payment_amount: amount, payment_currency: "INR"
+  }] : url.endsWith("/refunds") ? [] : {
+    order_id: id, order_amount: amount, order_currency: "INR", order_status: "PAID",
+    order_tags: { template: "christmas" }
+  }));
+  try {
+    const context = () => ({ request: request({ order_id: id, template_type: "christmas" }), env });
+    assert.deepEqual(await (await onRequestPost(context())).json(), { state: "paid", order_id: id });
+    amount = 49;
+    assert.equal((await onRequestPost(context())).status, 502);
   } finally { globalThis.fetch = previousFetch; }
 });
 

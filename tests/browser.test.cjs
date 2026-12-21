@@ -90,7 +90,7 @@ async function seedSavedCheckout(page, base, previewChanges = {}) {
   return tokens;
 }
 
-test("production browser flows render all templates and recover a mocked checkout", { timeout: 120000 }, async (t) => {
+test("production browser flows render all templates and recover a mocked checkout", { timeout: 150000 }, async (t) => {
   execFileSync(process.execPath, [path.join(root, "node_modules", "vite", "bin", "vite.js"), "build"], { cwd: root, stdio: "pipe" });
   execFileSync(process.execPath, [path.join(root, "scripts", "build-pages.cjs")], { cwd: root, stdio: "pipe" });
 
@@ -553,6 +553,58 @@ test("production browser flows render all templates and recover a mocked checkou
         } finally { await context.close(); }
       }
     });
+    await t.test("Christmas preview, interactive gift and one rupee checkout", async () => {
+      const context = await browser.newContext({ reducedMotion: "reduce", viewport: { width: 390, height: 844 } });
+      await context.route(`${base}/**`, routeBuild());
+      await context.addInitScript(() => {
+        window.Cashfree = () => ({ checkout: async () => {} });
+      });
+      const orders = [];
+      const id = `sc_${"e".repeat(32)}`;
+      await context.route(`${base}/api/cashfree-create-order`, async (route) => {
+        orders.push(route.request().postDataJSON());
+        await route.fulfill({ json: { order_id: id, payment_session_id: "session_christmas", mode: "sandbox" } });
+      });
+      await context.route(`${base}/api/cashfree-check-order`, async (route) => {
+        assert.equal(route.request().postDataJSON().template_type, "christmas");
+        await route.fulfill({ json: { state: "paid", order_id: id } });
+      });
+      const page = await context.newPage();
+      const errors = [];
+      page.on("pageerror", (error) => errors.push(error.message));
+      try {
+        await page.goto(`${base}/?t=c`);
+        assert.equal(await page.locator(".date-fields").isHidden(), true);
+        await page.locator('[name="wish"]').fill("Merry Christmas, Priya!");
+        await page.getByRole("radio", { name: "Yes" }).check();
+        await page.locator('[name="letter"]').fill("You make my Christmas brighter.");
+        await page.locator("#preview-submit").click();
+        await page.waitForURL(`${base}/preview?t=c`);
+        assert.equal(await page.locator("#christmas-wish").textContent(), "Merry Christmas, Priya!");
+        assert.equal(await page.locator(".timer").isHidden(), true);
+        assert.equal(await page.locator(".heartbeat-panel").isHidden(), true);
+        await page.locator("#christmas-tree").click();
+        assert.equal(await page.locator("#christmas-tree").getAttribute("aria-pressed"), "true");
+        await page.locator(".christmas-letter summary").click();
+        assert.equal(await page.locator("#christmas-letter-text").textContent(), "You make my Christmas brighter.");
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+        await page.locator("#preview-unlock").click();
+        await page.waitForURL(`${base}/?t=c#purchase`);
+        assert.match(await page.locator("#purchase").textContent(), /₹1/);
+        assert.equal(await page.locator("#checkout-date").isHidden(), true);
+        await page.locator("#policy-accept").check();
+        await page.locator("#checkout-phone").fill("9876543210");
+        await page.locator("#purchase").click();
+        await page.locator("#download-gift-card").waitFor({ state: "visible" });
+        const finalUrl = await page.locator("#gift-url").inputValue();
+        assert.deepEqual(orders, [{ ref: "direct", templateType: "christmas", phone: "9876543210" }]);
+        await page.goto(finalUrl);
+        assert.equal(await page.locator("#christmas-wish").textContent(), "Merry Christmas, Priya!");
+        await page.locator(".christmas-letter summary").click();
+        assert.equal(await page.locator("#christmas-letter-text").textContent(), "You make my Christmas brighter.");
+        assert.deepEqual(errors, []);
+      } finally { await context.close(); }
+    });
     await t.test("Cashfree redirect restores the saved gift and resumes unpaid orders", async () => {
       const context = await browser.newContext({ reducedMotion: "reduce" });
       await context.route(`${base}/**`, routeBuild());
@@ -709,7 +761,7 @@ test("production browser flows render all templates and recover a mocked checkou
         });
         await assert.rejects(page.evaluate(() => window.ScanoraGiftCodec.encode({
           template: "business", wish: "Legacy Studio", phone: "919876543210"
-        })), /Please choose Wish or Invitation/);
+        })),         /Please choose an available template/);
         await page.goto(`${base}/preview?t=b`);
         await page.locator("#error").waitFor({ state: "visible" });
         assert.match(await page.locator("#error").textContent(), /no longer available/);
@@ -1048,7 +1100,7 @@ test("production browser flows render all templates and recover a mocked checkou
           assert.equal(await page.locator("#template-chooser").isVisible(), true);
           assert.equal(await page.locator("#personalisation").isHidden(), true);
           assert.equal(await page.locator("#checkout").isHidden(), true);
-          assert.deepEqual(await page.locator(".template-option strong").allTextContents(), ["Wish", "Invitation"]);
+          assert.deepEqual(await page.locator(".template-option strong").allTextContents(), ["Christmas Gift · ₹1", "Wish", "Invitation"]);
           for (const [label, code, niche] of [
             ["Wish", "u", "gift"], ["Invitation", "w", "wedding"]
           ]) {
