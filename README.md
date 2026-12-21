@@ -1,8 +1,8 @@
 # Scanora
 
-Scanora is a static-first digital gift creator offering a Wish keepsake, a
-Christmas gift, and a Wedding Invitation. Christmas costs ₹1; Wish and Wedding
-cost ₹49 each as a one-time payment.
+Scanora is a static-first digital gift creator offering only a Wish keepsake and
+a Wedding Invitation. Both
+templates currently cost ₹49 as a one-time payment.
 
 Responsive templates retain the six-unit timer in one row and the transparent
 floating preview action. Wedding names shrink to fit their
@@ -99,14 +99,14 @@ is local build and test tooling; it is not deployed.
    The form draft and optional `?ref=SHOP101` referral are kept in
    `sessionStorage`.
 2. The customer enters a mobile number. `/api/cashfree-create-order` creates a
-   ₹1 Christmas or ₹49 Wish/Wedding INR UPI-only order with the phone number, referral and
+   fixed ₹49 INR UPI-only Cashfree order with the phone number, referral and
    template. Scanora does not store a commission or customer database.
 3. The browser saves the order and gift token before redirecting to Cashfree's
    hosted checkout. `/api/cashfree-check-order` checks the matching order,
    captured UPI payment, amount, currency, template and refunds with Cashfree.
    The redirect alone is not proof of payment.
 4. After verification, the browser uses the preview's encrypted gift URL.
-   Wish and Christmas gifts get a personalised downloadable PNG card containing the wish
+   Wish gifts get a personalised downloadable PNG card containing the wish
    and a locally generated QR code. On browsers supporting file sharing, the
    native share sheet sends the PNG and link together; select WhatsApp and check
    that the link was included. Otherwise download the image, attach it in
@@ -125,7 +125,7 @@ is local build and test tooling; it is not deployed.
    Razorpay orders use `/api/check-order` and `/api/complete`. Recovery requires
    the original browser's saved data; there is no server-side gift backup.
 
-Shop links can select the form directly with `?t=u` (Wish), `?t=c` (Christmas), or `?t=w`
+Shop links can select the form directly with `?t=u` (Wish) or `?t=w`
 (Invitation). Add a referral with, for example,
 `?t=u&ref=SHOP101`. Missing or invalid template codes show a chooser before
 the form; legacy `n` parameters do not select a template. A shop link takes

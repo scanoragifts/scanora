@@ -5,7 +5,7 @@ export async function onRequestPost({ request, env }) {
   try { body = await request.json(); }
   catch { return json({ error: "A valid JSON request is required." }, 400); }
   const { templateType, ref, phone } = body || {};
-  if (!["gift", "wedding", "christmas"].includes(templateType) || typeof ref !== "string" ||
+  if (!["gift", "wedding"].includes(templateType) || typeof ref !== "string" ||
       !/^[A-Za-z0-9._-]{1,80}$/.test(ref)) {
     return json({ error: "The checkout details are invalid." }, 400);
   }
@@ -26,23 +26,21 @@ export async function onRequestPost({ request, env }) {
     return json({ error: "Payments are not configured yet. Please try again later." }, 503);
   }
   const id = `sc_${crypto.randomUUID().replace(/-/g, "")}`;
-  const amount = templateType === "christmas" ? 1 : 49;
-  const templateCode = { gift: "u", wedding: "w", christmas: "c" }[templateType];
-  const returnUrl = `${origin}/?t=${templateCode}&order_id=${id}#purchase`;
+  const returnUrl = `${origin}/?t=${templateType === "wedding" ? "w" : "u"}&order_id=${id}#purchase`;
   try {
     const order = await cashfreeRequest(config, "/orders", {
       method: "POST",
       headers: { "x-idempotency-key": crypto.randomUUID() },
       body: JSON.stringify({
         order_id: id,
-        order_amount: amount,
+        order_amount: 49,
         order_currency: "INR",
         customer_details: { customer_id: `c${crypto.randomUUID().replace(/-/g, "")}`, customer_phone: phone },
         order_meta: { return_url: returnUrl, payment_methods: "upi" },
         order_tags: { template: templateType, shop_ref: ref }
       })
     });
-    if (order?.order_id !== id || order.order_amount !== amount || order.order_currency !== "INR" ||
+    if (order?.order_id !== id || order.order_amount !== 49 || order.order_currency !== "INR" ||
         order.order_status !== "ACTIVE" || typeof order.payment_session_id !== "string" ||
         !order.payment_session_id.startsWith("session_")) {
       throw new Error("Cashfree returned an unexpected order.");

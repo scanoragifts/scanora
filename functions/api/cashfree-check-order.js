@@ -5,7 +5,7 @@ export async function onRequestPost({ request, env }) {
   try { body = await request.json(); }
   catch { return json({ error: "A valid JSON request is required." }, 400); }
   const { order_id: id, template_type: template } = body || {};
-  if (typeof id !== "string" || !/^sc_[a-f0-9]{32}$/.test(id) || !["gift", "wedding", "christmas"].includes(template)) {
+  if (typeof id !== "string" || !/^sc_[a-f0-9]{32}$/.test(id) || !["gift", "wedding"].includes(template)) {
     return json({ error: "The saved checkout details are invalid." }, 400);
   }
   let config;
@@ -16,8 +16,7 @@ export async function onRequestPost({ request, env }) {
       cashfreeRequest(config, `/orders/${id}`),
       cashfreeRequest(config, `/orders/${id}/payments`)
     ]);
-    const amount = template === "christmas" ? 1 : 49;
-    if (order?.order_id !== id || order.order_amount !== amount || order.order_currency !== "INR" ||
+    if (order?.order_id !== id || order.order_amount !== 49 || order.order_currency !== "INR" ||
         order.order_tags?.template !== template || !Array.isArray(payments) ||
         !["ACTIVE", "PAID", "EXPIRED", "TERMINATED", "TERMINATION_REQUESTED"].includes(order.order_status) ||
         payments.some((payment) => payment?.order_id !== id ||
@@ -26,7 +25,7 @@ export async function onRequestPost({ request, env }) {
     }
     const success = payments.find((payment) => payment.payment_status === "SUCCESS" &&
       payment.is_captured === true && payment.payment_group === "upi" &&
-      payment.order_amount === amount && payment.payment_amount === amount &&
+      payment.order_amount === 49 && payment.payment_amount === 49 &&
       payment.order_currency === "INR" && payment.payment_currency === "INR");
     if (order.order_status === "PAID" && success) {
       const refunds = await cashfreeRequest(config, `/orders/${id}/refunds`);

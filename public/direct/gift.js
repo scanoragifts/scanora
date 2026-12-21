@@ -237,25 +237,8 @@ function fitLetterHeading() {
   }
 }
 async function display(gift, preview) {
-  if (!["gift", "wedding", "christmas"].includes(gift?.template)) {
+  if (!["gift", "wedding"].includes(gift?.template)) {
     throw new Error("This template is no longer available. Please choose Wish or Invitation.");
-  }
-  if (gift.template === "christmas") {
-    document.body.classList.add("christmas-body");
-    document.body.classList.toggle("gift-preview", preview);
-    el("preview-banner").hidden = !preview;
-    el("christmas-wish").textContent = gift.wish;
-    el("christmas-letter-text").textContent = gift.letter || "May your Christmas be filled with warmth, laughter and the people who make your world brighter.\n\nSending you a little magic and a whole lot of love this season.";
-    el("christmas-gift").hidden = false;
-    el("gift").hidden = false;
-    const tree = el("christmas-tree");
-    tree.addEventListener("click", () => {
-      const lit = tree.getAttribute("aria-pressed") !== "true";
-      tree.setAttribute("aria-pressed", String(lit));
-      tree.setAttribute("aria-label", lit ? "Turn off the Christmas tree lights" : "Light up the Christmas tree");
-      el("christmas-tree-hint").textContent = lit ? "A little light, just for you ✦" : "Tap the tree to light it up ✦";
-    });
-    return;
   }
   const calendar = window.GiftCalendar;
   const timezone = "Asia/Kolkata";
@@ -481,7 +464,7 @@ async function start() {
   let gift;
   if (preview) {
     const templateCode = new URLSearchParams(location.search).get("t");
-    if (["u", "w", "c"].includes(templateCode)) {
+    if (["u", "w"].includes(templateCode)) {
       el("preview-unlock").href = `/?t=${templateCode}#purchase`;
     }
     const data = window.sessionStorage.getItem(previewStorageKey);
