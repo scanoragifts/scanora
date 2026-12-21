@@ -34,11 +34,11 @@ const pages = {
   "/pricing": {
     title: "A thoughtful page, one clear price.",
     label: "Pricing",
-    content: `<p class="policy-price">&#8377;49 <span>INR, total per page</span></p>
+    content: `<p class="policy-price">&#8377;19 <span>INR, total per page</span></p>
       <p class="policy-lead">One-time payment. Applicable taxes included. No subscription, renewal charge or delivery fee.</p>
       <h2>Included in your purchase</h2>
-      <ul><li>A personalised Wish keepsake for &#8377;49.</li>
-      <li>A Wedding Invitation page with a venue map for &#8377;49.</li>
+      <ul><li>A personalised Wish keepsake for &#8377;19.</li>
+      <li>A Wedding Invitation page with a venue map for &#8377;19.</li>
       <li>A shareable encrypted link and WhatsApp sharing option. Wish gifts also include a personalised shareable image with a scannable QR code when the link fits; Wedding Invitations include a downloadable QR code.</li>
       <li>Access to payment recovery on the original browser while its saved recovery information remains available.</li></ul>
       <h2>Free before payment</h2>
@@ -47,7 +47,7 @@ const pages = {
       <p>The heartbeat figure assumes 72 beats per minute for one heart; it is not measured or medically accurate. Timers depend on the date you enter and your device clock. See our <a href="/terms#estimates">calculation disclosures</a>.</p>
       <p>There is no fixed expiry on issued gift links, but we do not promise lifetime or uninterrupted hosting. The gift is viewed online. Save your link and read the <a href="/delivery">delivery and access details</a>.</p>
       <h2>Payments and refunds</h2>
-      <p>Payments are processed through Cashfree using UPI options offered at checkout. Every template costs &#8377;49. No extra Scanora fee is added at checkout. Any independently imposed bank or currency-conversion charge is outside our control.</p>
+      <p>Payments are processed through Cashfree using UPI options offered at checkout. Every template costs &#8377;19. No extra Scanora fee is added at checkout. Any independently imposed bank or currency-conversion charge is outside our control.</p>
       <p>Confirmed duplicate charges and gifts we cannot deliver or fix are eligible for a refund. Change-of-mind refunds after successful personalised delivery are generally not offered, without affecting applicable consumer rights. Read the <a href="/refunds">full cancellation and refund policy</a>.</p>
       <p>For billing or receipt assistance, <a href="/contact">contact Scanora</a> with your order or payment reference.</p>
       <a class="primary" href="/">Create a free preview</a>`
@@ -86,13 +86,13 @@ const pages = {
     content: `<p class="policy-lead">These terms govern the Scanora website and digital gifts sold by Ram Vanumu, India. Please read them with our <a href="/privacy">Privacy Policy</a>, <a href="/refunds">Refund Policy</a> and <a href="/delivery">Digital Delivery Policy</a>.</p>
       <h2>1. Eligibility and your order</h2>
       <p>Purchasers must be at least 18 and legally able to enter a contract. You must provide accurate information and have permission to use any personal information or content included in a gift. You accept these terms at checkout before creating a payment order.</p>
-      <p>A purchase is for one personalised digital page at &#8377;49 total. There is no physical product, subscription or automatic renewal. See <a href="/pricing">current pricing</a>. Future price changes do not alter an already paid order.</p>
+      <p>A purchase is for one personalised digital page at &#8377;19 total. There is no physical product, subscription or automatic renewal. See <a href="/pricing">current pricing</a>. Future price changes do not alter an already paid order.</p>
       <h2>2. Personalisation and previews</h2>
       <p>Review names, spelling, dates, time, venue, message, links and preview before paying. Wish keepsakes include a default message when no personal letter is selected. An issued page is not automatically editable after payment. Contact support about mistakes; defects caused by Scanora remain subject to our refund policy and applicable consumer rights.</p>
       <p>Fonts, animations and layout may vary with device, browser, accessibility preferences and screen size. Reduced-motion settings may remove animation. Appearance differences alone are not a promise of exact pixel matching across devices.</p>
       <h2 id="estimates">3. Heartbeat and date calculations</h2>
       <p><strong>The heartbeat display is an illustration, not a measurement.</strong> It assumes a constant 72 beats per minute for one heart. Actual heart rates vary substantially by individual, age, activity and health. It is not a medical assessment, health record, diagnosis or advice and must not be relied on for health decisions.</p>
-      <p>Wish timers and anniversaries use your entered calendar date at midnight in Asia/Kolkata. Wedding countdowns use your entered wedding date and ceremony time in Asia/Kolkata. All calculations depend on your device's current clock. An incorrect clock/date, timezone assumptions, browser differences or software defects may affect the figures. Calendar months have different lengths. February 29 anniversaries are treated as February 28 in non-leap years. Future dates show a countdown and Wish keepsakes show zero accrued estimated heartbeats until that date starts; Wedding Invitations do not display a heartbeat estimate.</p>
+      <p>A date is optional for Wish keepsakes. When provided, Wish timers and anniversaries use your entered calendar date at midnight in Asia/Kolkata. Without a date, the timer, heartbeat estimate and recurring-date section are hidden. Wedding countdowns use your required wedding date and ceremony time in Asia/Kolkata. All calculations depend on your device's current clock. An incorrect clock/date, timezone assumptions, browser differences or software defects may affect the figures. Calendar months have different lengths. February 29 anniversaries are treated as February 28 in non-leap years. Future dates show a countdown and Wish keepsakes show zero accrued estimated heartbeats until that date starts; Wedding Invitations do not display a heartbeat estimate.</p>
       <p>Gift messages, including default wording, are expressive content, not factual claims about a recipient, relationship or future outcome. The service does not promise emotional, relationship, health or other real-world results.</p>
       <h2>4. Payment, delivery and recovery</h2>
       <p>Cashfree processes UPI payments. We display a purchased page link after checking the matching order, template, amount, currency, captured UPI payment and refund status directly with Cashfree. Legacy Razorpay orders remain verifiable during the transition. Failed or unverified payments do not unlock a page. Before authorising payment, read and agree to the Terms and Refund Policy at checkout. Change-of-mind refunds are generally unavailable after successful digital delivery. This does not waive statutory rights or refunds for non-delivery, confirmed duplicate charges, unresolved material defects or other legally required cases. Delivery takes place on the website, not by automatic email or post. Read the <a href="/delivery">delivery instructions</a> before closing the payment page.</p>
@@ -142,7 +142,7 @@ const pages = {
     content: `<p class="policy-lead">No physical shipment, courier, delivery charge or postal tracking applies. Your purchase is delivered on the website.</p>
       <h2>How and when delivery happens</h2>
       <ol><li>Create and review your free preview.</li>
-      <li>Accept the checkout terms and complete the one-time &#8377;49 payment through Cashfree.</li>
+      <li>Accept the checkout terms and complete the one-time &#8377;19 payment through Cashfree.</li>
       <li>After automatically checking the saved order and matching UPI payment directly with Cashfree, the website displays your shareable page link.</li>
       <li>Save the complete link, then share it yourself using WhatsApp or another method. For a Wish gift, you can also share its personalised image; include the link so it can be opened on the same phone.</li></ol>
       <p>Delivery is normally available immediately after successful verification, but payment confirmation, network issues or service outages may cause delays. We do not automatically send gifts by email, SMS or WhatsApp, and we do not schedule delivery to a recipient. Using the WhatsApp sharing option is your choice.</p>

@@ -91,9 +91,9 @@ let giftCardObjectUrl;
 let giftCardRevision = 0;
 const delayedPaymentMessage = "Payment confirmation is taking a little longer. Please try again shortly, or contact us if you were charged.";
 let giftUnlocked = false;
-let price = 49;
+let price = 19;
 let savingForm = false;
-const priceFor = { gift: 49, wedding: 49 };
+const priceFor = { gift: 19, wedding: 19 };
 function templateFor(niche) {
   return niche === "wedding" ? "wedding" : "gift";
 }
@@ -126,21 +126,6 @@ function makeInput(name, labelText, { max = 80, type = "text", required = false,
   specialFields.append(label);
   return input;
 }
-function readDate() {
-  const { day, month, year } = form.elements;
-  const parsed = new Date(Date.UTC(Number(year.value), Number(month.value) - 1, Number(day.value)));
-  if (parsed.getUTCFullYear() !== Number(year.value) ||
-      parsed.getUTCMonth() !== Number(month.value) - 1 ||
-      parsed.getUTCDate() !== Number(day.value)) throw new Error("Please enter a valid calendar date.");
-  return `${year.value}-${month.value.padStart(2, "0")}-${day.value.padStart(2, "0")}`;
-}
-function validateDate() {
-  const { day, month, year } = form.elements;
-  day.setCustomValidity("");
-  if (dateFields.hidden) return;
-  if (!day.validity.valid || !month.validity.valid || !year.validity.valid) return;
-  try { readDate(); } catch { day.setCustomValidity("Please enter a valid calendar date."); }
-}
 function updateNiche() {
   const niche = nicheSelect.value;
   specialFields.replaceChildren();
@@ -155,8 +140,8 @@ function updateNiche() {
   form.elements.letter.required = false;
   form.elements.letter.maxLength = 500;
   dateFields.hidden = false;
-  dateFields.querySelectorAll("input").forEach((input) => { input.required = true; });
-  validateDate();
+  form.elements.date.required = niche === "wedding";
+  dateFields.querySelector(".hint").hidden = niche === "wedding";
   letterChoice.hidden = letterHint.hidden = niche !== "gift";
   updateLetterChoice();
   if (niche === "gift") {
@@ -164,7 +149,8 @@ function updateNiche() {
     document.querySelector("#checkout .eyebrow").textContent = "YOUR WISH IS READY";
     setLabel(wishLabel, form.elements.wish, "Your wish");
     form.elements.wish.placeholder = "e.g. Happy Anniversary Ram & Satya, Happy Birthday Priya";
-    originalDateLegend.textContent = "Your special date";
+    originalDateLegend.textContent = "Your special date (optional)";
+    form.elements.date.setAttribute("aria-label", "Your special date (optional)");
   } else if (niche === "wedding") {
     document.querySelector(".form-card .eyebrow").textContent = "A DAY TO REMEMBER, MADE FOR YOU";
     document.querySelector("#checkout .eyebrow").textContent = "YOUR INVITATION IS READY";
@@ -180,6 +166,7 @@ function updateNiche() {
     makeInput("message", "Invitation message (optional)", { max: 500, type: "textarea" });
     form.elements.wish.required = false;
     originalDateLegend.textContent = "Wedding date";
+    form.elements.date.setAttribute("aria-label", "Wedding date");
     letterChoice.hidden = letterHint.hidden = letterEditor.hidden = true;
   }
   price = priceFor[niche];
@@ -260,7 +247,7 @@ function loadCashfree() {
 function details() {
   const values = Object.fromEntries(new FormData(form));
   const niche = nicheSelect.value;
-  const date = readDate();
+  const date = form.elements.date.value;
   if (niche === "wedding" && new Date(`${date}T00:00:00`) < new Date(new Date().toDateString())) {
     throw new Error("Wedding date must be today or later.");
   }
@@ -341,8 +328,7 @@ function restoreForm() {
       }
       if (fixedNiche && (gift.niche || "gift") !== fixedNiche) return;
       form.elements.wish.value = gift.wish || "";
-      const [year, month, day] = gift.date.split("-");
-      form.elements.year.value = year; form.elements.month.value = String(Number(month)); form.elements.day.value = String(Number(day));
+      form.elements.date.value = gift.date || "";
       form.elements.letter.value = gift.letter || "";
       form.elements.letterChoice.value = "personal";
       updateLetterChoice();
@@ -365,6 +351,17 @@ function restoreForm() {
       const control = form.elements.namedItem(name);
       if (control && typeof value === "string") {
         control.value = value;
+      }
+    }
+    if (!Object.hasOwn(state.values || {}, "date")) {
+      const { day, month, year } = state.values || {};
+      if (day || month || year) {
+        const date = `${year || ""}-${String(month || "").padStart(2, "0")}-${String(day || "").padStart(2, "0")}`;
+        form.elements.date.value = date;
+        if (form.elements.date.value !== date || !form.elements.date.validity.valid) {
+          form.elements.date.value = "";
+          errorNode.textContent = "Please enter your saved date again.";
+        }
       }
     }
     if (savedNiche === "wedding" && state.values?.eventTime && !state.values.eventHour) {
@@ -673,7 +670,9 @@ function updateSummary(gift) {
   document.querySelector(".checkout-summary dt").textContent = gift.template === "wedding" ? "Names:" : "Wish:";
   document.getElementById("checkout-wish").textContent = gift.template === "wedding"
     ? `${gift.partner2} & ${gift.partner1}` : gift.wish;
-  document.getElementById("checkout-date").textContent = gift.date.split("-").reverse().join("/");
+  const date = document.getElementById("checkout-date");
+  date.parentElement.hidden = !gift.date;
+  date.textContent = gift.date ? gift.date.split("-").reverse().join("/") : "";
 }
 async function buildPreview() {
   const gift = details();
@@ -855,7 +854,6 @@ async function start() {
 }
 form.addEventListener("input", () => {
   updateLetterChoice();
-  validateDate();
   invalidatePreview();
   persistForm();
   if (!letterChoice.hidden) {
@@ -864,7 +862,6 @@ form.addEventListener("input", () => {
 });
 form.addEventListener("change", (event) => {
   if (event.target === nicheSelect) return;
-  validateDate();
   persistForm();
   invalidatePreview();
 });
@@ -906,6 +903,10 @@ purchase.addEventListener("click", async () => {
         showPaymentMessage(delayedPaymentMessage);
         return;
       }
+      if (state === "unpaid" && pendingOrder?.amount !== price * 100) {
+        showPaymentMessage("The price has changed since this checkout started. Please contact us before paying again.");
+        return;
+      }
       if (previewed !== giftForCheckout) throw new Error("Your details changed. Please preview your gift again.");
       if (pendingOrder?.template === giftForCheckout.template) {
         const order = { ...pendingOrder, giftToken: giftForCheckout.token };
@@ -923,7 +924,7 @@ purchase.addEventListener("click", async () => {
     });
     if (!/^sc_[a-f0-9]{32}$/.test(order.order_id || "") ||
         typeof order.payment_session_id !== "string" || !order.payment_session_id.startsWith("session_") ||
-        !["sandbox", "production"].includes(order.mode)) {
+        !["sandbox", "production"].includes(order.mode) || order.amount !== price) {
       throw new Error("The payment service returned an invalid order.");
     }
     const paymentOrder = {
@@ -931,7 +932,7 @@ purchase.addEventListener("click", async () => {
       orderId: order.order_id,
       paymentSessionId: order.payment_session_id,
       mode: order.mode,
-      amount: 4900,
+      amount: order.amount * 100,
       currency: "INR",
       niche: nicheSelect.value,
       template: templateFor(nicheSelect.value),

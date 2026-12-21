@@ -1,4 +1,4 @@
-import { cashfreeConfig, cashfreeRequest, json } from "../../server/cashfree.mjs";
+import { cashfreeConfig, cashfreeRequest, currentOrderAmount, json } from "../../server/cashfree.mjs";
 
 export async function onRequestPost({ request, env }) {
   let body;
@@ -16,7 +16,7 @@ export async function onRequestPost({ request, env }) {
       cashfreeRequest(config, `/orders/${id}`),
       cashfreeRequest(config, `/orders/${id}/payments`)
     ]);
-    if (order?.order_id !== id || order.order_amount !== 49 || order.order_currency !== "INR" ||
+    if (order?.order_id !== id || ![currentOrderAmount, 49].includes(order.order_amount) || order.order_currency !== "INR" ||
         order.order_tags?.template !== template || !Array.isArray(payments) ||
         !["ACTIVE", "PAID", "EXPIRED", "TERMINATED", "TERMINATION_REQUESTED"].includes(order.order_status) ||
         payments.some((payment) => payment?.order_id !== id ||
@@ -25,7 +25,7 @@ export async function onRequestPost({ request, env }) {
     }
     const success = payments.find((payment) => payment.payment_status === "SUCCESS" &&
       payment.is_captured === true && payment.payment_group === "upi" &&
-      payment.order_amount === 49 && payment.payment_amount === 49 &&
+      payment.order_amount === order.order_amount && payment.payment_amount === order.order_amount &&
       payment.order_currency === "INR" && payment.payment_currency === "INR");
     if (order.order_status === "PAID" && success) {
       const refunds = await cashfreeRequest(config, `/orders/${id}/refunds`);

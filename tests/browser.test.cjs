@@ -90,7 +90,7 @@ async function seedSavedCheckout(page, base, previewChanges = {}) {
   return tokens;
 }
 
-test("production browser flows render all templates and recover a mocked checkout", { timeout: 120000 }, async (t) => {
+test("production browser flows render all templates and recover a mocked checkout", { timeout: 150000 }, async (t) => {
   execFileSync(process.execPath, [path.join(root, "node_modules", "vite", "bin", "vite.js"), "build"], { cwd: root, stdio: "pipe" });
   execFileSync(process.execPath, [path.join(root, "scripts", "build-pages.cjs")], { cwd: root, stdio: "pipe" });
 
@@ -115,7 +115,7 @@ test("production browser flows render all templates and recover a mocked checkou
         await context.route(`${base}/api/cashfree-create-order`, async (route) => {
           orderRequests.push(route.request().postDataJSON());
           await route.fulfill({ json: {
-            order_id: `sc_${"a".repeat(32)}`, payment_session_id: "session_test", mode: "sandbox"
+            order_id: `sc_${"a".repeat(32)}`, payment_session_id: "session_test", mode: "sandbox", amount: 19
           } });
         });
         await context.route(`${base}/api/cashfree-check-order`, async (route) => {
@@ -142,9 +142,7 @@ test("production browser flows render all templates and recover a mocked checkou
           if (niche !== "wedding") {
             await page.locator('[name="wish"]').fill("A special day");
           }
-          await page.locator('[name="day"]').fill("14");
-          await page.locator('[name="month"]').fill("02");
-          await page.locator('[name="year"]').fill("2090");
+          await page.locator('[name="date"]').fill("2090-02-14");
           if (niche === "gift") {
             assert.equal(await page.locator('[name="recipient"], [name="sender"]').count(), 0);
             assert.equal(await page.locator('[name="wish"]').getAttribute("placeholder"), "e.g. Happy Anniversary Ram & Satya, Happy Birthday Priya");
@@ -294,6 +292,7 @@ test("production browser flows render all templates and recover a mocked checkou
           assert.equal(await page.locator("#policy-accept").isVisible(), true);
           await page.locator("#policy-accept").check();
           await page.locator("#checkout-phone").fill("9876543210");
+          assert.match(await page.locator("#purchase").textContent(), /₹19/);
           await page.locator("#purchase").click();
           await page.locator("#result").waitFor({ state: "visible", timeout: 5000 });
           if (niche === "wedding") await page.locator("#gift-qr").waitFor({ state: "visible" });
@@ -359,9 +358,7 @@ test("production browser flows render all templates and recover a mocked checkou
             await page.locator('[name="eventMinute"]').fill("30");
             await page.locator('[name="eventPeriod"]').selectOption("PM");
             await page.locator('[name="venue"]').fill("Example venue");
-            await page.locator('[name="day"]').fill("14");
-            await page.locator('[name="month"]').fill("02");
-            await page.locator('[name="year"]').fill("2090");
+            await page.locator('[name="date"]').fill("2090-02-14");
             await page.locator("#preview-submit").click();
             await page.waitForURL(`${base}/preview?t=w`);
             await page.locator("#preview-unlock").click();
@@ -465,7 +462,7 @@ test("production browser flows render all templates and recover a mocked checkou
         await context.route(`${base}/api/cashfree-create-order`, async (route) => {
           created.push(route.request().postDataJSON());
           await route.fulfill({ json: {
-            order_id: `sc_${"b".repeat(32)}`, payment_session_id: "session_new", mode: "sandbox"
+            order_id: `sc_${"b".repeat(32)}`, payment_session_id: "session_new", mode: "sandbox", amount: 19
           } });
         });
         const page = await context.newPage();
@@ -495,25 +492,18 @@ test("production browser flows render all templates and recover a mocked checkou
         } finally { await context.close(); }
       }
     });
-    await t.test("unpaid checkouts resume fresh previews without duplicate orders or manual recovery", async () => {
+    await t.test("unpaid old-price checkouts never reopen or start a new charge", async () => {
       for (const previewChanges of [{}, { wish: "An edited wish" }]) {
         const context = await browser.newContext({ reducedMotion: "reduce" });
         await context.route(`${base}/**`, routeBuild());
         await context.addInitScript(mockResumableCheckout);
-        let state = "unpaid";
         const created = [];
-        const completed = [];
         await context.route(`${base}/api/check-order`, async (route) => {
-          await route.fulfill({ json: { state, order_id: route.request().postDataJSON().order_id } });
+          await route.fulfill({ json: { state: "unpaid", order_id: route.request().postDataJSON().order_id } });
         });
-        await context.route(`${base}/api/create-order`, async (route) => {
+        await context.route(`${base}/api/cashfree-create-order`, async (route) => {
           created.push(route.request().postDataJSON());
-          await route.fulfill({ json: { order_id: "order_new123", key_id: "rzp_test_id" } });
-        });
-        await context.route(`${base}/api/complete`, async (route) => {
-          completed.push(route.request().postDataJSON());
-          state = "paid";
-          await route.fulfill({ status: 502, json: { error: "Checkout verification is temporarily unavailable." } });
+          await route.fulfill({ status: 500, json: { error: "Unexpected order" } });
         });
         const page = await context.newPage();
         const errors = [];
@@ -526,32 +516,104 @@ test("production browser flows render all templates and recover a mocked checkou
             const button = document.getElementById("purchase");
             for (let index = 0; index < 3; index++) button.dispatchEvent(new MouseEvent("click"));
           });
-          await page.waitForFunction(() => window.checkoutOpens.length === 1);
-          const orderId = previewChanges.template === "wedding" ? "order_new123" : "order_saved123";
-          assert.deepEqual(await page.evaluate(() => window.checkoutOpens), [orderId]);
-          assert.equal(created.length, previewChanges.template === "wedding" ? 1 : 0);
-          assert.equal(await page.locator("#form-error").textContent(), "");
+          await page.waitForFunction(() => !document.getElementById("purchase").disabled);
+          assert.deepEqual(await page.evaluate(() => window.checkoutOpens), []);
+          assert.equal(created.length, 0);
+          assert.match(await page.locator("#form-error").textContent(), /price has changed/i);
           assert.equal(await page.locator("#recovery").count(), 0);
-          await page.evaluate(() => window.lastCheckout.options.modal.ondismiss());
-          await page.locator("#purchase").click();
-          await page.waitForFunction(() => window.checkoutOpens.length === 2);
-          assert.deepEqual(await page.evaluate(() => window.checkoutOpens), [orderId, orderId]);
-          assert.equal(created.length, previewChanges.template === "wedding" ? 1 : 0);
-          await page.evaluate(() => window.lastCheckout.options.handler({
-            razorpay_order_id: window.lastCheckout.options.order_id,
-            razorpay_payment_id: "pay_saved123",
-            razorpay_signature: "a".repeat(64)
-          }));
-          await page.locator("#result").waitFor({ state: "visible" });
-          assert.equal(await page.locator("#gift-url").inputValue(), `${base}/g#${previewToken}`);
-          assert.equal(await page.locator("#form-error").textContent(), "");
-          assert.equal(completed.length, 1);
-          assert.equal(completed[0].razorpay_order_id, orderId);
-          assert.equal(completed[0].template_type, previewChanges.template || "gift");
-          assert.equal(await page.evaluate(() => localStorage.getItem("scanora-payment-recovery-v1")), null);
+          assert.equal(await page.locator("#result").isHidden(), true);
+          assert.equal(await page.evaluate(() =>
+            JSON.parse(localStorage.getItem("scanora-payment-recovery-v1")).orderId), "order_saved123");
           assert.deepEqual(errors, []);
         } finally { await context.close(); }
       }
+    });
+    await t.test("old Cashfree orders cannot be reopened at the new price but paid gifts recover", async () => {
+      const context = await browser.newContext({ reducedMotion: "reduce" });
+      await context.route(`${base}/**`, routeBuild());
+      await context.addInitScript(mockResumableCheckout);
+      const id = `sc_${"9".repeat(32)}`;
+      let state = "unpaid";
+      let created = 0;
+      await context.route(`${base}/api/check-order`, async (route) => {
+        await route.fulfill({ json: { state: "unpaid", order_id: "order_saved123" } });
+      });
+      await context.route(`${base}/api/cashfree-check-order`, async (route) => {
+        await route.fulfill({ json: { state, order_id: id } });
+      });
+      await context.route(`${base}/api/cashfree-create-order`, async (route) => {
+        created++;
+        await route.fulfill({ status: 500, json: { error: "Unexpected order" } });
+      });
+      const page = await context.newPage();
+      try {
+        const { savedToken } = await seedSavedCheckout(page, base);
+        await page.evaluate((orderId) => {
+          for (const storage of [localStorage, sessionStorage]) {
+            const order = JSON.parse(storage.getItem("scanora-payment-recovery-v1"));
+            Object.assign(order, { provider: "cashfree", orderId, mode: "sandbox", paymentSessionId: "session_old" });
+            storage.setItem("scanora-payment-recovery-v1", JSON.stringify(order));
+          }
+        }, id);
+        await page.reload();
+        await page.locator("#checkout").waitFor({ state: "visible" });
+        await page.locator("#policy-accept").check();
+        await page.locator("#purchase").click();
+        await page.getByText(/price has changed/i).waitFor({ state: "visible" });
+        assert.deepEqual(await page.evaluate(() => window.checkoutOpens), []);
+        assert.equal(created, 0);
+        state = "paid";
+        await page.reload();
+        await page.locator("#result").waitFor({ state: "visible" });
+        assert.equal(await page.locator("#gift-url").inputValue(), `${base}/g#${savedToken}`);
+      } finally { await context.close(); }
+    });
+    await t.test("Wish without a date previews, pays and opens without date panels", async () => {
+      const context = await browser.newContext({ reducedMotion: "reduce" });
+      await context.route(`${base}/**`, routeBuild());
+      await context.addInitScript(() => { window.Cashfree = () => ({ checkout: async () => {} }); });
+      const id = `sc_${"f".repeat(32)}`;
+      await context.route(`${base}/api/cashfree-create-order`, async (route) => {
+        await route.fulfill({ json: { order_id: id, payment_session_id: "session_test", mode: "sandbox", amount: 19 } });
+      });
+      await context.route(`${base}/api/cashfree-check-order`, async (route) => {
+        await route.fulfill({ json: { state: "paid", order_id: id } });
+      });
+      const page = await context.newPage();
+      const errors = [];
+      page.on("pageerror", (error) => errors.push(error.message));
+      try {
+        await page.goto(`${base}/?t=u`);
+        assert.equal(await page.locator('.date-fields input[type="date"]').count(), 1);
+        assert.equal(await page.locator('[name="date"]').evaluate((input) => input.required), false);
+        await page.locator('[name="wish"]').fill("Merry Christmas!");
+        await page.getByRole("radio", { name: "Yes" }).check();
+        await page.locator('[name="letter"]').fill("Wishing you a lovely Christmas.");
+        await page.locator("#preview-submit").click();
+        await page.waitForURL(`${base}/preview?t=u`);
+        await page.locator("#gift").waitFor({ state: "visible" });
+        for (const selector of [".timer-label", ".timer", ".details-grid"]) {
+          assert.equal(await page.locator(selector).isHidden(), true);
+        }
+        await page.locator("#open-letter").click();
+        await page.locator("#letter-screen").waitFor({ state: "visible" });
+        assert.equal(await page.locator("#letter-text").textContent(), "Wishing you a lovely Christmas.");
+        await page.goBack();
+        await page.locator("#preview-unlock").click();
+        await page.waitForURL(`${base}/?t=u#purchase`);
+        assert.equal(await page.locator("#checkout-date").isHidden(), true);
+        await page.locator("#policy-accept").check();
+        await page.locator("#checkout-phone").fill("9876543210");
+        await page.locator("#purchase").click();
+        await page.locator("#download-gift-card").waitFor({ state: "visible" });
+        const url = await page.locator("#gift-url").inputValue();
+        await page.goto(url);
+        await page.locator("#gift").waitFor({ state: "visible" });
+        assert.equal(await page.locator(".timer").isHidden(), true);
+        assert.equal(await page.locator(".details-grid").isHidden(), true);
+        assert.equal(await page.locator("#keepsake-wish").textContent(), "Merry Christmas!");
+        assert.deepEqual(errors, []);
+      } finally { await context.close(); }
     });
     await t.test("Cashfree redirect restores the saved gift and resumes unpaid orders", async () => {
       const context = await browser.newContext({ reducedMotion: "reduce" });
@@ -570,7 +632,7 @@ test("production browser flows render all templates and recover a mocked checkou
         const token = await page.evaluate(async (orderId) => {
           const gift = { v: 2, niche: "gift", template: "gift", wish: "Cashfree wish", date: "2090-02-14", letter: "" };
           const token = await window.ScanoraGiftCodec.encode(gift);
-          const order = { provider: "cashfree", orderId, mode: "sandbox", paymentSessionId: "session_saved",
+          const order = { provider: "cashfree", orderId, mode: "sandbox", paymentSessionId: "session_saved", amount: 1900,
             niche: "gift", template: "gift", templateType: "gift", giftToken: token };
           localStorage.setItem("scanora-payment-recovery-v1", JSON.stringify(order));
           sessionStorage.setItem("scanora-preview-token-v2", token);
@@ -738,9 +800,7 @@ test("production browser flows render all templates and recover a mocked checkou
         assert.equal(await page.locator('[name="wish"]').inputValue(), "");
         assert.equal(await page.locator("#checkout").isHidden(), true);
         await page.locator('[name="wish"]').fill("A fresh wish");
-        await page.locator('[name="day"]').fill("14");
-        await page.locator('[name="month"]').fill("2");
-        await page.locator('[name="year"]').fill("2090");
+        await page.locator('[name="date"]').fill("2090-02-14");
         await page.locator("#preview-submit").click();
         await page.waitForURL(`${base}/preview?t=u`);
         await page.locator("#gift").waitFor({ state: "visible" });
@@ -762,9 +822,16 @@ test("production browser flows render all templates and recover a mocked checkou
           }
         })));
         await page.reload();
+        assert.equal(await page.locator('[name="date"]').inputValue(), "2090-02-14");
+        assert.equal(await page.locator('[name="date"]').evaluate((input) => input.required), true);
         assert.equal(await page.locator('[name="eventHour"]').inputValue(), "12");
         assert.equal(await page.locator('[name="eventMinute"]').inputValue(), "05");
         assert.equal(await page.locator('[name="eventPeriod"]').inputValue(), "AM");
+        await page.locator('[name="date"]').fill("");
+        await page.locator("#preview-submit").click();
+        assert.equal(new URL(page.url()).pathname, "/");
+        assert.equal(await page.locator('[name="date"]').evaluate((input) => input.validity.valueMissing), true);
+        await page.locator('[name="date"]').fill("2090-02-14");
         await page.locator('[name="eventHour"]').fill("13");
         assert.equal(await page.locator('[name="eventHour"]').evaluate((input) => input.validity.valid), false);
         await page.locator('[name="eventHour"]').fill("12");
@@ -843,9 +910,7 @@ test("production browser flows render all templates and recover a mocked checkou
         await page.setViewportSize({ width: 1280, height: 800 });
       }
       async function fillDate() {
-        await page.locator('[name="day"]').fill("14");
-        await page.locator('[name="month"]').fill("02");
-        await page.locator('[name="year"]').fill("2090");
+        await page.locator('[name="date"]').fill("2090-02-14");
       }
       async function openPreview(code) {
         await page.locator("#preview-submit").click();
@@ -1017,9 +1082,7 @@ test("production browser flows render all templates and recover a mocked checkou
         assert.equal(await page.locator('[name="wish"]').inputValue(), "Universal draft");
         assert.equal(await page.locator('[name="letter"]').inputValue(), "A personal letter.");
         assert.equal(await page.getByText("We'll include a letter for you").isHidden(), true);
-        await page.locator('[name="day"]').fill("14");
-        await page.locator('[name="month"]').fill("02");
-        await page.locator('[name="year"]').fill("2020");
+        await page.locator('[name="date"]').fill("2020-02-14");
         await page.locator("#preview-submit").click();
         await page.waitForURL(`${base}/preview?t=u`);
         await page.emulateMedia({ reducedMotion: "reduce" });

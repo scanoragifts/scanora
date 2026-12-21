@@ -2,7 +2,7 @@
 
 Scanora is a static-first digital gift creator offering only a Wish keepsake and
 a Wedding Invitation. Both
-templates currently cost ₹49 as a one-time payment.
+templates currently cost ₹19 as a one-time payment.
 
 Responsive templates retain the six-unit timer in one row and the transparent
 floating preview action. Wedding names shrink to fit their
@@ -13,6 +13,9 @@ On mobile, shorter letter headings sit beside the bird; longer headings use
 a centered stack rather than leaving the bird isolated at the right edge.
 
 Wish uses the same locally hosted Great Vibes calligraphy as the wedding names.
+Its date is optional: without one the page displays the wish and letter without
+the timer, heartbeat estimate, or recurring-date section. Wedding dates remain
+required. Date entry uses the browser's native date picker.
 Its opening fades in the wish and draws a line-heart-line flourish against the
 floral background before moving upward to reveal the details. Reduced-motion
 preferences show the completed design immediately.
@@ -99,7 +102,7 @@ is local build and test tooling; it is not deployed.
    The form draft and optional `?ref=SHOP101` referral are kept in
    `sessionStorage`.
 2. The customer enters a mobile number. `/api/cashfree-create-order` creates a
-   fixed ₹49 INR UPI-only Cashfree order with the phone number, referral and
+   fixed ₹19 INR UPI-only Cashfree order with the phone number, referral and
    template. Scanora does not store a commission or customer database.
 3. The browser saves the order and gift token before redirecting to Cashfree's
    hosted checkout. `/api/cashfree-check-order` checks the matching order,
@@ -122,7 +125,10 @@ is local build and test tooling; it is not deployed.
    Unpaid orders for the same template resume with the current preview;
    changing templates creates a new order only after confirming the earlier
    order is unpaid. Already-paid orders restore their original gift token. Legacy
-   Razorpay orders use `/api/check-order` and `/api/complete`. Recovery requires
+   Razorpay orders use `/api/check-order` and `/api/complete`. Previously paid
+   ₹49 Cashfree orders remain verifiable; an unpaid order at the previous
+   price cannot be reopened and requires support before another payment.
+   Recovery requires
    the original browser's saved data; there is no server-side gift backup.
 
 Shop links can select the form directly with `?t=u` (Wish) or `?t=w`

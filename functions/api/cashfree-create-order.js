@@ -1,4 +1,4 @@
-import { cashfreeConfig, cashfreeRequest, json } from "../../server/cashfree.mjs";
+import { cashfreeConfig, cashfreeRequest, currentOrderAmount, json } from "../../server/cashfree.mjs";
 
 export async function onRequestPost({ request, env }) {
   let body;
@@ -33,19 +33,19 @@ export async function onRequestPost({ request, env }) {
       headers: { "x-idempotency-key": crypto.randomUUID() },
       body: JSON.stringify({
         order_id: id,
-        order_amount: 49,
+        order_amount: currentOrderAmount,
         order_currency: "INR",
         customer_details: { customer_id: `c${crypto.randomUUID().replace(/-/g, "")}`, customer_phone: phone },
         order_meta: { return_url: returnUrl, payment_methods: "upi" },
         order_tags: { template: templateType, shop_ref: ref }
       })
     });
-    if (order?.order_id !== id || order.order_amount !== 49 || order.order_currency !== "INR" ||
+    if (order?.order_id !== id || order.order_amount !== currentOrderAmount || order.order_currency !== "INR" ||
         order.order_status !== "ACTIVE" || typeof order.payment_session_id !== "string" ||
         !order.payment_session_id.startsWith("session_")) {
       throw new Error("Cashfree returned an unexpected order.");
     }
-    return json({ order_id: id, payment_session_id: order.payment_session_id, mode: config.mode }, 201);
+    return json({ order_id: id, payment_session_id: order.payment_session_id, mode: config.mode, amount: currentOrderAmount }, 201);
   } catch (error) {
     console.error("Could not create Cashfree order:", error.message);
     return json({ error: "Could not start checkout. Please try again." }, 502);

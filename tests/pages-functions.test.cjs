@@ -21,36 +21,19 @@ function request(body) {
   });
 }
 
-test("Pages order function creates a fixed INR order with referral and template notes", async () => {
+test("Legacy order creation asks customers to refresh without opening a Razorpay order", async () => {
   const { onRequestPost } = await loadFunction("create-order.js");
-  const templates = ["gift", "wedding"];
-  const orders = [];
   const previousFetch = globalThis.fetch;
-  globalThis.fetch = async (requestUrl, requestOptions) => {
-    assert.equal(requestUrl, "https://api.razorpay.com/v1/orders");
-    assert.match(requestOptions.headers.Authorization, /^Basic /);
-    const body = JSON.parse(requestOptions.body);
-    orders.push(body);
-    return new Response(JSON.stringify({
-      id: `order_${body.notes.template}`,
-      amount: body.amount,
-      currency: body.currency
-    }), { status: 200 });
-  };
+  globalThis.fetch = async () => { throw new Error("Legacy order creation must not contact Razorpay."); };
   try {
-    for (const template of templates) {
+    for (const template of ["gift", "wedding"]) {
       const response = await onRequestPost({
         request: request({ ref: "SHOP101", templateType: template }),
         env: { RAZORPAY_KEY_ID: "rzp_test_id", RAZORPAY_KEY_SECRET: secret }
       });
-      assert.equal(response.status, 201);
-      assert.deepEqual(await response.json(), { order_id: `order_${template}`, key_id: "rzp_test_id" });
+      assert.equal(response.status, 410);
+      assert.match((await response.json()).error, /refresh/i);
     }
-    assert.deepEqual(orders, templates.map((template) => ({
-      amount: 4900,
-      currency: "INR",
-      notes: { shop_ref: "SHOP101", template }
-    })));
   } finally {
     globalThis.fetch = previousFetch;
   }
@@ -299,7 +282,7 @@ test("Cashfree creates a fixed-price UPI order without exposing credentials", as
     assert.match(options.headers["x-idempotency-key"], /^[a-f0-9-]{36}$/);
     sent = JSON.parse(options.body);
     return new Response(JSON.stringify({
-      order_id: sent.order_id, order_amount: 49, order_currency: "INR",
+      order_id: sent.order_id, order_amount: 19, order_currency: "INR",
       order_status: "ACTIVE", payment_session_id: "session_test"
     }));
   };
@@ -308,13 +291,13 @@ test("Cashfree creates a fixed-price UPI order without exposing credentials", as
       request: request({ templateType: "gift", ref: "SHOP101", phone: "9876543210" }), env
     });
     assert.equal(response.status, 201);
-    assert.equal(sent.order_amount, 49);
+    assert.equal(sent.order_amount, 19);
     assert.equal(sent.order_meta.payment_methods, "upi");
     assert.equal(sent.customer_details.customer_phone, "9876543210");
     assert.deepEqual(sent.order_tags, { template: "gift", shop_ref: "SHOP101" });
     assert.equal(sent.order_meta.return_url, `https://scanora.test/?t=u&order_id=${sent.order_id}#purchase`);
     assert.deepEqual(await response.json(), {
-      order_id: sent.order_id, payment_session_id: "session_test", mode: "sandbox"
+      order_id: sent.order_id, payment_session_id: "session_test", mode: "sandbox", amount: 19
     });
     for (const phone of ["", "123", "1234567890", "abcdefghij"]) {
       assert.equal((await onRequestPost({
@@ -338,10 +321,10 @@ test("Cashfree checks order, captured UPI payment and refunds before delivery", 
       assert.ok(url.startsWith("https://api.cashfree.com/pg/orders/"));
       assert.equal(options.headers["x-api-version"], "2025-01-01");
       const value = url.endsWith("/payments") ? payments ?? [{
-        order_id: id, order_amount: 49, order_currency: "INR", payment_status: "SUCCESS",
-        is_captured: true, payment_group: "upi", payment_amount: 49, payment_currency: "INR"
+        order_id: id, order_amount: 19, order_currency: "INR", payment_status: "SUCCESS",
+        is_captured: true, payment_group: "upi", payment_amount: 19, payment_currency: "INR"
       }] : url.endsWith("/refunds") ? refunds : {
-        order_id: id, order_amount: 49, order_currency: "INR", order_status: "PAID",
+        order_id: id, order_amount: 19, order_currency: "INR", order_status: "PAID",
         order_tags: { template: "gift" }, ...order
       };
       return new Response(JSON.stringify(value), { status });
@@ -352,6 +335,12 @@ test("Cashfree checks order, captured UPI payment and refunds before delivery", 
     const paid = await check();
     assert.equal(paid.status, 200);
     assert.deepEqual(await paid.json(), { state: "paid", order_id: id });
+    const oldPaid = await check({
+      order: { order_amount: 49 },
+      payments: [{ order_id: id, order_amount: 49, order_currency: "INR", payment_status: "SUCCESS",
+        is_captured: true, payment_group: "upi", payment_amount: 49, payment_currency: "INR" }]
+    });
+    assert.deepEqual(await oldPaid.json(), { state: "paid", order_id: id });
     for (const overrides of [
       { order: { order_amount: 48 } },
       { order: { order_tags: { template: "wedding" } } },
@@ -368,8 +357,10 @@ test("Cashfree checks order, captured UPI payment and refunds before delivery", 
       [{ order: { order_status: "PAID" }, payments: [] }, "pending"],
       [{ order: { order_status: "EXPIRED" }, payments: [] }, "expired"],
       [{ payments: [{ order_id: id, payment_status: "SUCCESS", payment_group: "card" }] }, "pending"],
+      [{ payments: [{ order_id: id, payment_status: "SUCCESS", is_captured: true, payment_group: "upi",
+        order_amount: 19, order_currency: "INR", payment_amount: 49, payment_currency: "INR" }] }, "pending"],
       [{ payments: [{ order_id: id, payment_status: "SUCCESS", is_captured: false, payment_group: "upi",
-        order_amount: 49, order_currency: "INR", payment_amount: 49, payment_currency: "INR" }] }, "pending"]
+        order_amount: 19, order_currency: "INR", payment_amount: 19, payment_currency: "INR" }] }, "pending"]
     ]) {
       assert.deepEqual(await (await check(options)).json(), { state, order_id: id });
     }

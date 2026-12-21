@@ -243,8 +243,10 @@ async function display(gift, preview) {
   const calendar = window.GiftCalendar;
   const timezone = "Asia/Kolkata";
   const isWedding = gift.template === "wedding";
+  const hasDate = isWedding || Boolean(gift.date);
   document.body.classList.toggle("universal-wish", !isWedding);
-  const start = calendar.startTimestamp(gift.date, isWedding ? gift.time : null, timezone);
+  const start = hasDate ? calendar.startTimestamp(gift.date, isWedding ? gift.time : null, timezone) : null;
+  document.querySelectorAll(".timer-label, .timer, .details-grid").forEach((element) => { element.hidden = !hasDate; });
   el("keepsake-wish").textContent = gift.wish;
   const displayName = gift.name || gift.names?.join(" & ") ||
     (isWedding
@@ -294,8 +296,10 @@ async function display(gift, preview) {
       ? `In ${months} ${months === 1 ? "month" : "months"}, ${remaining.days} ${remaining.days === 1 ? "day" : "days"}` : "Less than a day to go";
     el("progress").style.width = `${next.today ? 100 : Math.floor(next.progress)}%`;
   }
-  tick();
-  interval = setInterval(tick, 1000);
+  if (hasDate) {
+    tick();
+    interval = setInterval(tick, 1000);
+  }
   el("keepsake-wish").tabIndex = -1;
   el("letter-heading").tabIndex = -1;
   el("keepsake").hidden = false;
@@ -456,7 +460,7 @@ async function display(gift, preview) {
   });
   window.addEventListener("pagehide", () => clearInterval(interval));
   window.addEventListener("pageshow", (event) => {
-    if (event.persisted) { tick(); interval = setInterval(tick, 1000); }
+    if (event.persisted && hasDate) { tick(); interval = setInterval(tick, 1000); }
   });
 }
 async function start() {
