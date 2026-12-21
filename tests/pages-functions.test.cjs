@@ -272,10 +272,13 @@ test("Cashfree creates a fixed-price UPI order without exposing credentials", as
   const previousFetch = globalThis.fetch;
   const env = {
     CASHFREE_CLIENT_ID: "test-client", CASHFREE_CLIENT_SECRET: "test-secret",
-    CASHFREE_ENV: "sandbox", CASHFREE_RETURN_ORIGIN: "https://scanora.test"
+    CASHFREE_ENV: "sandbox", CASHFREE_RETURN_ORIGIN: "https://scanora.test",
+    CASHFREE_CUSTOMER_PHONE: "0000000000"
   };
   let sent;
+  let calls = 0;
   globalThis.fetch = async (url, options) => {
+    calls++;
     assert.equal(url, "https://sandbox.cashfree.com/pg/orders");
     assert.equal(options.headers["x-client-id"], env.CASHFREE_CLIENT_ID);
     assert.equal(options.headers["x-client-secret"], env.CASHFREE_CLIENT_SECRET);
@@ -288,24 +291,30 @@ test("Cashfree creates a fixed-price UPI order without exposing credentials", as
   };
   try {
     const response = await onRequestPost({
-      request: request({ templateType: "gift", ref: "SHOP101", phone: "9876543210" }), env
+      request: request({ templateType: "gift", ref: "SHOP101" }), env
     });
     assert.equal(response.status, 201);
     assert.equal(sent.order_amount, 19);
     assert.equal(sent.order_meta.payment_methods, "upi");
-    assert.equal(sent.customer_details.customer_phone, "9876543210");
+    assert.equal(sent.customer_details.customer_phone, env.CASHFREE_CUSTOMER_PHONE);
     assert.deepEqual(sent.order_tags, { template: "gift", shop_ref: "SHOP101" });
     assert.equal(sent.order_meta.return_url, `https://scanora.test/?t=u&order_id=${sent.order_id}#purchase`);
     assert.deepEqual(await response.json(), {
       order_id: sent.order_id, payment_session_id: "session_test", mode: "sandbox", amount: 19
     });
-    for (const phone of ["", "123", "1234567890", "abcdefghij"]) {
+    for (const phone of [undefined, "", "123", "abcdefghij", "12345678901"]) {
       assert.equal((await onRequestPost({
-        request: request({ templateType: "gift", ref: "direct", phone }), env
-      })).status, 400);
+        request: request({ templateType: "gift", ref: "direct" }),
+        env: { ...env, CASHFREE_CUSTOMER_PHONE: phone }
+      })).status, 503);
     }
+    assert.equal(calls, 1, "invalid placeholder configuration must not create an order");
     assert.equal((await onRequestPost({
-      request: request({ templateType: "gift", ref: "direct", phone: "9876543210" }),
+      request: request({ templateType: "wedding", ref: "direct", phone: "9999999999" }), env
+    })).status, 201);
+    assert.equal(sent.customer_details.customer_phone, env.CASHFREE_CUSTOMER_PHONE);
+    assert.equal((await onRequestPost({
+      request: request({ templateType: "gift", ref: "direct" }),
       env: { ...env, CASHFREE_ENV: "invalid" }
     })).status, 503);
   } finally { globalThis.fetch = previousFetch; }

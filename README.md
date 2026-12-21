@@ -81,14 +81,21 @@ Configure these Pages environment variables separately for Preview and Productio
 - `CASHFREE_ENV`: `sandbox` or `production`, matching the credentials.
 - `CASHFREE_RETURN_ORIGIN`: the exact whitelisted HTTPS origin without a
   trailing slash, for example `https://scanoragifts.pages.dev`.
+- `CASHFREE_CUSTOMER_PHONE`: a 10-digit placeholder approved by Cashfree for
+  this account and environment; configure it server-side. There is no default,
+  and new orders will fail if it is missing or invalid.
 - `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET`: retain the existing credentials
   while recovery of legacy Razorpay orders is required.
 
 Do not prefix secrets with `VITE_`, because Vite would expose them to browser
-code. Whitelist each checkout domain in the Cashfree dashboard. Before enabling
-live credentials, test on a whitelisted sandbox deployment: mobile UPI intent,
-desktop UPI QR, cancellation, delayed confirmation, and same-browser recovery.
-Then verify a controlled real payment with the production configuration.
+code. Confirm with Cashfree which placeholder is permitted and whether it receives
+SMS or OTPs; do not use an arbitrary third party's number. Cashfree's hosted
+checkout may still ask the customer for information. Before enabling live
+credentials, whitelist each checkout domain in the Cashfree dashboard and test
+on a sandbox deployment: mobile UPI intent, desktop UPI QR, cancellation,
+delayed confirmation, and same-browser recovery. Redeploy after changing Pages
+environment variables, then verify a controlled real payment with the production
+configuration.
 
 The Pages deployment does not require the Express server, PostgreSQL, or a
 Cloudflare Worker configuration file. `server/direct-pages.cjs` and
@@ -101,9 +108,10 @@ is local build and test tooling; it is not deployed.
 1. The visitor selects a template, enters details, and previews it for free.
    The form draft and optional `?ref=SHOP101` referral are kept in
    `sessionStorage`.
-2. The customer enters a mobile number. `/api/cashfree-create-order` creates a
-   fixed ₹19 INR UPI-only Cashfree order with the phone number, referral and
-   template. Scanora does not store a commission or customer database.
+2. `/api/cashfree-create-order` creates a fixed ₹19 INR UPI-only Cashfree order
+   with the configured phone placeholder, referral and template; Scanora does
+   not request the customer's phone number. Scanora does not store a commission
+   or customer database.
 3. The browser saves the order and gift token before redirecting to Cashfree's
    hosted checkout. `/api/cashfree-check-order` checks the matching order,
    captured UPI payment, amount, currency, template and refunds with Cashfree.

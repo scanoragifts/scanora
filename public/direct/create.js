@@ -915,12 +915,10 @@ purchase.addEventListener("click", async () => {
         return;
       }
     }
-    const phone = document.getElementById("checkout-phone");
-    if (!phone.reportValidity()) return;
     await loadCashfree();
     if (previewed !== giftForCheckout) throw new Error("Your details changed. Please preview your gift again.");
     const order = await api("/api/cashfree-create-order", {
-      ref: shopRef, templateType: templateTypeFor(nicheSelect.value), phone: phone.value
+      ref: shopRef, templateType: templateTypeFor(nicheSelect.value)
     });
     if (!/^sc_[a-f0-9]{32}$/.test(order.order_id || "") ||
         typeof order.payment_session_id !== "string" || !order.payment_session_id.startsWith("session_") ||

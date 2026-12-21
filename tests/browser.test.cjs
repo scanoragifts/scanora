@@ -291,7 +291,7 @@ test("production browser flows render all templates and recover a mocked checkou
           assert.equal(await page.locator("#no-refund-notice").count(), 0);
           assert.equal(await page.locator("#policy-accept").isVisible(), true);
           await page.locator("#policy-accept").check();
-          await page.locator("#checkout-phone").fill("9876543210");
+          assert.equal(await page.locator("#checkout-phone").count(), 0);
           assert.match(await page.locator("#purchase").textContent(), /₹19/);
           await page.locator("#purchase").click();
           await page.locator("#result").waitFor({ state: "visible", timeout: 5000 });
@@ -308,7 +308,7 @@ test("production browser flows render all templates and recover a mocked checkou
             assert.equal(await page.locator("#gift-card-result").isHidden(), true);
           }
           const templateType = niche;
-          assert.deepEqual(orderRequests, [{ ref: "SHOP101", templateType, phone: "9876543210" }]);
+          assert.deepEqual(orderRequests, [{ ref: "SHOP101", templateType }]);
           assert.deepEqual(completionRequests, [{
             order_id: `sc_${"a".repeat(32)}`,
             template_type: templateType
@@ -479,7 +479,6 @@ test("production browser flows render all templates and recover a mocked checkou
           assert.equal(await page.locator("#purchase").isHidden(), !previewChanges.wish);
           if (previewChanges.wish) {
             await page.locator("#policy-accept").check();
-            await page.locator("#checkout-phone").fill("9876543210");
             await page.locator("#purchase").click();
             await page.waitForFunction(() => window.checkoutOpens.length === 1);
             assert.equal(created.length, 1, "an edited gift can be purchased after the original is delivered");
@@ -603,7 +602,6 @@ test("production browser flows render all templates and recover a mocked checkou
         await page.waitForURL(`${base}/?t=u#purchase`);
         assert.equal(await page.locator("#checkout-date").isHidden(), true);
         await page.locator("#policy-accept").check();
-        await page.locator("#checkout-phone").fill("9876543210");
         await page.locator("#purchase").click();
         await page.locator("#download-gift-card").waitFor({ state: "visible" });
         const url = await page.locator("#gift-url").inputValue();
@@ -647,7 +645,7 @@ test("production browser flows render all templates and recover a mocked checkou
         await page.waitForFunction(() => window.checkoutOpens.length === 1);
         assert.deepEqual(await page.evaluate(() => window.checkoutOpens), ["session_saved"]);
         assert.equal(await page.evaluate(() =>
-          localStorage.getItem("scanora-payment-recovery-v1").includes("9876543210")), false);
+          "phone" in JSON.parse(localStorage.getItem("scanora-payment-recovery-v1"))), false);
         state = "paid";
         await page.reload();
         await page.locator("#result").waitFor({ state: "visible" });
