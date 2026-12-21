@@ -16,7 +16,7 @@ export async function onRequestPost({ request, env }) {
       cashfreeRequest(config, `/orders/${id}`),
       cashfreeRequest(config, `/orders/${id}/payments`)
     ]);
-    if (order?.order_id !== id || ![currentOrderAmount, 49].includes(order.order_amount) || order.order_currency !== "INR" ||
+    if (order?.order_id !== id || ![currentOrderAmount, 1, 19, 49].includes(order.order_amount) || order.order_currency !== "INR" ||
         order.order_tags?.template !== template || !Array.isArray(payments) ||
         !["ACTIVE", "PAID", "EXPIRED", "TERMINATED", "TERMINATION_REQUESTED"].includes(order.order_status) ||
         payments.some((payment) => payment?.order_id !== id ||

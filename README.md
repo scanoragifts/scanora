@@ -2,7 +2,7 @@
 
 Scanora is a static-first digital gift creator offering only a Wish keepsake and
 a Wedding Invitation. Both
-templates currently cost ₹19 as a one-time payment.
+templates temporarily cost ₹1 as a one-time payment for testing.
 
 Responsive templates retain the six-unit timer in one row and the transparent
 floating preview action. Wedding names shrink to fit their
@@ -108,7 +108,7 @@ is local build and test tooling; it is not deployed.
 1. The visitor selects a template, enters details, and previews it for free.
    The form draft and optional `?ref=SHOP101` referral are kept in
    `sessionStorage`.
-2. `/api/cashfree-create-order` creates a fixed ₹19 INR UPI-only Cashfree order
+2. `/api/cashfree-create-order` creates a fixed ₹1 INR UPI-only Cashfree order
    with the configured phone placeholder, referral and template; Scanora does
    not request the customer's phone number. Scanora does not store a commission
    or customer database.
@@ -134,7 +134,8 @@ is local build and test tooling; it is not deployed.
    changing templates creates a new order only after confirming the earlier
    order is unpaid. Already-paid orders restore their original gift token. Legacy
    Razorpay orders use `/api/check-order` and `/api/complete`. Previously paid
-   ₹49 Cashfree orders remain verifiable; an unpaid order at the previous
+   ₹1, ₹19 and ₹49 Cashfree orders remain verifiable even after a price change;
+   an unpaid order at a previous
    price cannot be reopened and requires support before another payment.
    Recovery requires
    the original browser's saved data; there is no server-side gift backup.
