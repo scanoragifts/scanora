@@ -1,12 +1,11 @@
 "use strict";
 
 import { makeGiftCard } from "./gift-card.js";
+import { openUpiCheckout } from "./upi-checkout.js";
 
 const form = document.getElementById("create-form");
 const errorNode = document.getElementById("form-error");
 const purchase = document.getElementById("purchase");
-const letterPreview = document.getElementById("checkout-letter");
-const letterToggle = document.getElementById("checkout-letter-toggle");
 const recoveryKey = "scanora-payment-recovery-v1";
 const previewKey = "scanora-preview-v1";
 const previewTokenKey = "scanora-preview-token-v2";
@@ -86,7 +85,8 @@ let checkoutOpen = false;
 let purchaseBusy = false;
 let unlockedGift;
 let paymentMessage = "";
-let giftCardFile;
+let unlockedGiftUrl;
+let sharingGift = false;
 let giftCardObjectUrl;
 let giftCardRevision = 0;
 const delayedPaymentMessage = "Payment confirmation is taking a little longer. Please try again shortly, or contact us if you were charged.";
@@ -409,51 +409,46 @@ async function showResult(url, { paymentId = "", order = null, restore = false }
   const gift = await window.ScanoraGiftCodec.decode(decodeURIComponent(new URL(giftUrl).hash.slice(1)));
   unlockedGift = gift;
   const revision = ++giftCardRevision;
-  giftCardFile = undefined;
+  unlockedGiftUrl = giftUrl;
   if (giftCardObjectUrl) URL.revokeObjectURL(giftCardObjectUrl);
   giftCardObjectUrl = undefined;
-  document.getElementById("share-gift-card").disabled = true;
   document.getElementById("download-gift-card").hidden = true;
   document.getElementById("gift-card-preview").hidden = true;
-  document.getElementById("gift-card-status").textContent = "";
+  document.getElementById("result-status").textContent = "";
   const niche = gift.template === "wedding" ? "wedding" : "gift";
   const isWish = niche === "gift";
-  document.getElementById("gift-url").value = giftUrl;
-  document.getElementById("open-gift").href = giftUrl;
-  document.getElementById("whatsapp").href =
+  const share = document.getElementById("share-gift");
+  delete share.dataset.whatsappFallback;
+  share.href =
     `https://wa.me/?text=${encodeURIComponent(`${niche === "wedding" ? "Our wedding invitation is here:" :
       "A little something, just for you:"} ${giftUrl}`)}`;
-  document.getElementById("whatsapp").textContent = isWish ? "Send link on WhatsApp" : "Share on WhatsApp";
-  document.getElementById("whatsapp").className = isWish ? "secondary" : "primary";
-  document.getElementById("gift-card-result").hidden = !isWish;
+  document.getElementById("gift-card-result").hidden = false;
   document.getElementById("result-description").textContent = isWish
-    ? "Your gift is ready to send."
-    : "Save your link or download the QR code, then share it with your loved ones.";
-  document.getElementById("result-privacy").textContent = isWish
-    ? "Anyone with the gift image or link can open and share the gift."
-    : "Anyone with the link can open and share the gift.";
+    ? "A thoughtful surprise, ready for someone special."
+    : "Your next chapter is ready to share with your guests.";
+  document.getElementById("result-privacy").textContent = "Anyone with the card or link can open and share the gift.";
   document.getElementById("result-title").textContent = niche === "wedding"
-    ? "Your invitation is ready." : "Your little universe is ready.";
+    ? "Your invitation is ready." : "Your gift is ready.";
+  document.getElementById("result-wish").textContent = isWish
+    ? gift.wish : `${gift.partner2} & ${gift.partner1}`;
   document.getElementById("result").hidden = false;
   giftUnlocked = previewed
     ? JSON.stringify(gift) === JSON.stringify(await window.ScanoraGiftCodec.decode(previewed.token))
     : !fixedNiche || niche === fixedNiche;
   purchase.hidden = !previewed || giftUnlocked;
+  showCheckout();
   document.getElementById("result-error").textContent = "";
   if (!restore) saveUnlocked(giftUrl, paymentId, order);
-  const qrActions = document.getElementById("qr-actions");
-  if (qrActions) qrActions.hidden = isWish;
-  await (isWish ? renderGiftCard(giftUrl, gift, revision) : renderQr(giftUrl)).catch((error) => {
+  await renderGiftCard(giftUrl, {
+    ...gift, wish: isWish ? gift.wish : `${gift.partner2} & ${gift.partner1}`
+  }, revision).catch((error) => {
     console.error("Could not generate the share image:", error);
     if (revision !== giftCardRevision) return;
-    document.getElementById("result-error").textContent =
-      isWish ? `${error.message} Your gift link is ready to share.`
-        : "Your link is ready, but the QR code could not be generated. Copy or share the link above.";
+    document.getElementById("result-error").textContent = `${error.message} Use Share gift to send your link.`;
   });
   document.getElementById("result").scrollIntoView({ behavior: "smooth" });
 }
 async function renderGiftCard(url, gift, revision) {
-  const share = document.getElementById("share-gift-card");
   const download = document.getElementById("download-gift-card");
   const { canvas, blob } = await makeGiftCard(url, gift, window.ScanoraQRCode);
   if (revision !== giftCardRevision) return;
@@ -462,72 +457,26 @@ async function renderGiftCard(url, gift, revision) {
   preview.height = canvas.height;
   preview.getContext("2d").drawImage(canvas, 0, 0);
   preview.hidden = false;
-  giftCardFile = new File([blob], "scanora-gift.png", { type: "image/png" });
   giftCardObjectUrl = URL.createObjectURL(blob);
   download.href = giftCardObjectUrl;
   download.hidden = false;
-  share.disabled = false;
 }
-async function renderQr(url) {
-  const resultActions = document.getElementById("whatsapp").closest(".actions");
-  let qrActions = document.getElementById("qr-actions");
-  if (!qrActions) {
-    qrActions = document.createElement("div");
-    qrActions.id = "qr-actions";
-    qrActions.className = "actions";
-    const canvas = document.createElement("canvas");
-    canvas.id = "gift-qr";
-    canvas.setAttribute("aria-label", "QR code for your gift link");
-    const download = document.createElement("button");
-    download.type = "button";
-    download.className = "secondary";
-    download.textContent = "Download QR as PNG";
-    download.addEventListener("click", () => {
-      const link = document.createElement("a");
-      link.href = canvas.toDataURL("image/png");
-      link.download = "scanora-gift-qr.png";
-      link.click();
-    });
-    qrActions.append(canvas, download);
-    resultActions.after(qrActions);
-  }
-  qrActions.hidden = false;
-  await window.ScanoraQRCode.toCanvas(document.getElementById("gift-qr"), url, {
-    width: 240,
-    margin: 2,
-    errorCorrectionLevel: "M"
-  });
-}
-document.getElementById("share-gift-card").addEventListener("click", async () => {
-  const status = document.getElementById("gift-card-status");
-  const url = document.getElementById("gift-url").value;
-  if (!giftCardFile) {
-    status.textContent = "Your gift image is not ready yet. You can still send the link below.";
-    return;
-  }
-  const shareData = {
-    files: [giftCardFile],
-    text: `A little surprise, made just for you. Open it here: ${url}`
-  };
-  let canShare = false;
+document.getElementById("share-gift").addEventListener("click", async (event) => {
+  const share = event.currentTarget;
+  if (typeof navigator.share !== "function" || share.dataset.whatsappFallback) return;
+  event.preventDefault();
+  if (sharingGift) return;
+  sharingGift = true;
+  const status = document.getElementById("result-status");
+  status.textContent = "";
   try {
-    canShare = typeof navigator.share === "function" &&
-      typeof navigator.canShare === "function" && navigator.canShare(shareData);
-  } catch (error) {
-    console.error("Could not check image sharing support:", error);
-  }
-  if (!canShare) {
-    status.textContent = "Download the gift image, then attach it in WhatsApp. Use “Send link on WhatsApp” to send the link too.";
-    return;
-  }
-  try {
-    await navigator.share(shareData);
-    status.textContent = "If the link wasn't included with the image, send it using “Send link on WhatsApp” below.";
+    await navigator.share({ title: "Made just for you", url: unlockedGiftUrl });
   } catch (error) {
     if (error.name === "AbortError") return;
-    console.error("Could not share the gift image:", error);
-    status.textContent = "Could not open sharing. Download the image and attach it in WhatsApp, then send the link too.";
-  }
+    console.error("Could not share the gift link:", error);
+    share.dataset.whatsappFallback = "true";
+    status.textContent = "Sharing could not open. Tap Share gift again to send it on WhatsApp.";
+  } finally { sharingGift = false; }
 });
 function setPendingOrder(order) {
   pendingOrder = order;
@@ -631,48 +580,19 @@ async function checkPaymentAutomatically() {
     } else showPaymentMessage("");
   } catch (error) { paymentProblem(error); }
 }
-function updateLetterToggle() {
-  letterToggle.hidden = letterToggle.getAttribute("aria-expanded") !== "true" &&
-    letterPreview.scrollHeight <= letterPreview.clientHeight + 1;
-}
-letterToggle.addEventListener("click", () => {
-  const expanded = letterToggle.getAttribute("aria-expanded") !== "true";
-  letterToggle.setAttribute("aria-expanded", String(expanded));
-  letterToggle.textContent = expanded ? "Read less" : "Read more";
-  letterPreview.classList.toggle("is-expanded", expanded);
-  updateLetterToggle();
-});
-window.addEventListener("resize", updateLetterToggle);
-document.fonts.ready.then(updateLetterToggle);
-
 function showCheckout() {
   const requested = location.hash === "#purchase";
-  const ready = Boolean(fixedNiche) && requested && Boolean(previewed);
+  const ready = Boolean(fixedNiche) && requested && Boolean(previewed) && !giftUnlocked;
+  document.body.classList.toggle("result-mode", giftUnlocked);
   document.getElementById("template-chooser").hidden = Boolean(fixedNiche);
-  document.getElementById("personalisation").hidden = !fixedNiche || ready;
+  document.getElementById("personalisation").hidden = !fixedNiche || ready || giftUnlocked;
   document.getElementById("checkout").hidden = !ready;
   if (ready) {
-    updateSummary(previewed);
-    const personalLetter = (previewed.letter || "").trim();
-    document.getElementById("checkout-letter-row").hidden = !personalLetter;
-    letterPreview.textContent = personalLetter;
-    letterPreview.classList.remove("is-expanded");
-    letterToggle.setAttribute("aria-expanded", "false");
-    letterToggle.textContent = "Read more";
-    updateLetterToggle();
     document.getElementById("checkout").scrollIntoView({ block: "start" });
     document.getElementById("checkout").focus({ preventScroll: true });
-  } else if (requested && fixedNiche) {
+  } else if (requested && fixedNiche && !giftUnlocked) {
     errorNode.textContent = "Please preview your gift before unlocking it.";
   }
-}
-function updateSummary(gift) {
-  document.querySelector(".checkout-summary dt").textContent = gift.template === "wedding" ? "Names:" : "Wish:";
-  document.getElementById("checkout-wish").textContent = gift.template === "wedding"
-    ? `${gift.partner2} & ${gift.partner1}` : gift.wish;
-  const date = document.getElementById("checkout-date");
-  date.parentElement.hidden = !gift.date;
-  date.textContent = gift.date ? gift.date.split("-").reverse().join("/") : "";
 }
 async function buildPreview() {
   const gift = details();
@@ -738,7 +658,6 @@ async function launchCheckout(order, giftForCheckout) {
       }
     } catch (error) { paymentProblem(error); }
   });
-  if (giftForCheckout) updateSummary(giftForCheckout);
   checkoutOpen = true;
   checkout.open();
 }
@@ -747,15 +666,10 @@ async function launchCashfree(order, giftForCheckout) {
   if (!setPendingOrder(order)) {
     throw new Error("Please enable browser storage before paying so your gift can be restored after checkout.");
   }
-  if (giftForCheckout) updateSummary(giftForCheckout);
   checkoutOpen = true;
   const cashfree = window.Cashfree({ mode: order.mode });
-  const result = await cashfree.checkout({ paymentSessionId: order.paymentSessionId, redirectTarget: "_self" });
+  await openUpiCheckout(cashfree, order);
   checkoutOpen = false;
-  if (result?.error) {
-    console.error("Cashfree checkout could not open:", result.error.code || "checkout error");
-    throw new Error("The secure checkout could not open. Please try again.");
-  }
   await checkPaymentAutomatically();
 }
 async function restoreUnlocked() {
@@ -820,7 +734,6 @@ function setPreviewReady(gift, token) {
   giftUnlocked = Boolean(unlockedGift) && JSON.stringify(gift) === JSON.stringify(unlockedGift);
   purchase.hidden = giftUnlocked;
   purchase.disabled = false;
-  updateSummary(previewed);
 }
 async function start() {
   if (fixedNiche) restoreForm();
@@ -851,6 +764,17 @@ async function start() {
   }
   showCheckout();
   await checkPaymentAutomatically();
+  if (params.get("pay") === "1") {
+    const accepted = sessionStorage.getItem("scanora-payment-consent") === "accepted";
+    sessionStorage.removeItem("scanora-payment-consent");
+    const url = new URL(location.href);
+    url.searchParams.delete("pay");
+    history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+    if (accepted && previewed && !giftUnlocked) {
+      document.getElementById("policy-accept").checked = true;
+      purchase.click();
+    }
+  }
 }
 form.addEventListener("input", () => {
   updateLetterChoice();
@@ -949,21 +873,12 @@ purchase.addEventListener("click", async () => {
     purchaseBusy = false;
     purchase.disabled = checkoutOpen;
     purchase.textContent = buttonLabel;
+    showCheckout();
   }
 });
 window.addEventListener("online", () => { void checkPaymentAutomatically(); });
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") void checkPaymentAutomatically();
-});
-document.getElementById("copy").addEventListener("click", async () => {
-  const input = document.getElementById("gift-url");
-  try {
-    await navigator.clipboard.writeText(input.value);
-    document.getElementById("result-error").textContent = "Link copied.";
-  } catch {
-    input.select();
-    document.getElementById("result-error").textContent = "Select and copy the link manually.";
-  }
 });
 nicheSelect.addEventListener("change", () => {
   updateNicheFromState();

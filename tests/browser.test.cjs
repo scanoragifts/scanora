@@ -52,12 +52,34 @@ function browserExecutable() {
   return executable;
 }
 
+async function giftUrlFor(page) {
+  const href = await page.locator("#share-gift").getAttribute("href");
+  return new URL(href).searchParams.get("text").match(/https?:\/\/\S+$/)[0];
+}
+
 function mockResumableCheckout() {
   window.checkoutOpens = [];
-  window.Cashfree = () => ({
-    checkout(options) {
+  window.Cashfree = ({ mode }) => ({
+    create(type, options) {
+      const handlers = {};
+      let button;
+      return {
+        on(name, callback) { handlers[name] = callback; },
+        mount(selector) {
+          button = document.createElement("button");
+          button.textContent = type === "upiQr" ? "Mock UPI QR" : options.values.buttonText;
+          button.onclick = () => handlers.click?.();
+          document.querySelector(selector).append(button);
+          queueMicrotask(() => window.cashfreeLoadError ? handlers.loaderror?.({ error: { code: "unsupported" } }) : handlers.ready?.());
+        },
+        disable() { if (button) button.disabled = true; },
+        destroy() { button?.remove(); }
+      };
+    },
+    pay({ paymentMethod, ...options }) {
       window.checkoutOpens.push(options.paymentSessionId);
-      return new Promise(() => {});
+      window.testCheckoutOptions = { ...options, mode };
+      return window.completeCashfreePayments ? Promise.resolve({ paymentDetails: {} }) : new Promise(() => {});
     }
   });
   window.Razorpay = class {
@@ -86,7 +108,7 @@ async function seedSavedCheckout(page, base, previewChanges = {}) {
   const code = previewChanges.template === "wedding" ? "w" : "u";
   await page.evaluate((templateCode) => history.replaceState(null, "", `/?t=${templateCode}#purchase`), code);
   await page.reload();
-  await page.locator("#checkout").waitFor({ state: "visible" });
+  await page.locator("#checkout:visible, #result:visible").first().waitFor();
   return tokens;
 }
 
@@ -107,11 +129,8 @@ test("production browser flows render all templates and recover a mocked checkou
         });
         const orderRequests = [];
         const completionRequests = [];
-        await context.addInitScript(() => {
-          window.Cashfree = ({ mode }) => ({
-            checkout: async (options) => { window.testCheckoutOptions = { ...options, mode }; }
-          });
-        });
+        await context.addInitScript(mockResumableCheckout);
+        await context.addInitScript(() => { window.completeCashfreePayments = true; });
         await context.route(`${base}/api/cashfree-create-order`, async (route) => {
           orderRequests.push(route.request().postDataJSON());
           await route.fulfill({ json: {
@@ -285,28 +304,22 @@ test("production browser flows render all templates and recover a mocked checkou
           }
 
           await page.locator("#preview-unlock").click();
+          assert.equal(new URL(page.url()).pathname, "/preview");
+          assert.equal(orderRequests.length, 0, "paying requires consent on the preview");
+          await page.locator("#preview-policy-accept").check();
+          await page.locator("#preview-unlock").click();
           await page.waitForURL(`${base}/${code ? `?t=${code}` : ""}#purchase`);
           assert.equal(await page.locator('[name="niche"]').isHidden(), true);
-          if (niche === "wedding") assert.equal(await page.locator("#checkout-wish").textContent(), "Sam & Alex");
+          assert.equal(await page.locator(".checkout-summary").count(), 0);
           assert.equal(await page.locator("#no-refund-notice").count(), 0);
-          assert.equal(await page.locator("#policy-accept").isVisible(), true);
-          await page.locator("#policy-accept").check();
           assert.equal(await page.locator("#checkout-phone").count(), 0);
-          assert.match(await page.locator("#purchase").textContent(), /₹1\b/);
-          await page.locator("#purchase").click();
           await page.locator("#result").waitFor({ state: "visible", timeout: 5000 });
-          if (niche === "wedding") await page.locator("#gift-qr").waitFor({ state: "visible" });
-          else await page.locator("#download-gift-card").waitFor({ state: "visible" });
-          const finalUrl = await page.locator("#gift-url").inputValue();
-          if (niche === "gift") {
-            assert.equal(await page.locator("#gift-card-result").isVisible(), true);
-            assert.equal(await page.locator("#gift-qr").count(), 0);
-            await page.locator("#share-gift-card").click();
-            assert.match(await page.locator("#gift-card-status").textContent(), /Download the gift image/);
-            assert.match(await page.locator("#whatsapp").getAttribute("href"), /wa\.me/);
-          } else {
-            assert.equal(await page.locator("#gift-card-result").isHidden(), true);
-          }
+          await page.locator("#download-gift-card").waitFor({ state: "visible" });
+          const finalUrl = await giftUrlFor(page);
+          assert.equal(await page.locator("#gift-card-result").isVisible(), true);
+          assert.deepEqual(await page.locator("#result a, #result button, #result input, #result summary").allTextContents(),
+            ["Download card", "Share gift"]);
+          assert.match(await page.locator("#share-gift").getAttribute("href"), /wa\.me/);
           const templateType = niche;
           assert.deepEqual(orderRequests, [{ ref: "SHOP101", templateType }]);
           assert.deepEqual(completionRequests, [{
@@ -320,7 +333,7 @@ test("production browser flows render all templates and recover a mocked checkou
           })), {
             local: finalUrl,
             session: finalUrl,
-            checkout: { paymentSessionId: "session_test", redirectTarget: "_self", mode: "sandbox" }
+            checkout: { paymentSessionId: "session_test", redirect: "if_required", redirectTarget: "_self", mode: "sandbox" }
           });
           await page.goBack();
           await page.waitForURL(`${base}/preview${code ? `?t=${code}` : ""}`);
@@ -351,7 +364,7 @@ test("production browser flows render all templates and recover a mocked checkou
             assert.match(await page.locator("#next-label").textContent(), /^(UNTIL THIS DAY RETURNS|A DAY WORTH CELEBRATING)$/);
             await page.goto(`${base}/?t=w`);
             await page.locator("#result").waitFor({ state: "visible" });
-            assert.equal(await page.locator("#gift-url").inputValue(), finalUrl);
+            assert.equal(await giftUrlFor(page), finalUrl);
             await page.locator('[name="partner1"]').fill("Alex");
             await page.locator('[name="partner2"]').fill("Sam");
             await page.locator('[name="eventHour"]').fill("6");
@@ -361,27 +374,29 @@ test("production browser flows render all templates and recover a mocked checkou
             await page.locator('[name="date"]').fill("2090-02-14");
             await page.locator("#preview-submit").click();
             await page.waitForURL(`${base}/preview?t=w`);
+            await page.locator("#preview-policy-accept").check();
             await page.locator("#preview-unlock").click();
             await page.waitForURL(`${base}/?t=w#purchase`);
-            await page.locator("#purchase").waitFor({ state: "visible" });
+            await page.locator("#result").waitFor({ state: "visible" });
           }
         } finally {
           await context.close();
         }
       });
     }
-    await t.test("gift images contain a scannable link and share an image with its link", { timeout: 60000 }, async () => {
+    await t.test("cards download with scannable links and Share gift sends the link directly", { timeout: 60000 }, async () => {
       const context = await browser.newContext({ reducedMotion: "reduce" });
       await context.route(`${base}/**`, routeBuild());
+      await context.route("https://wa.me/**", (route) => route.fulfill({ body: "WhatsApp share preview" }));
       await context.addInitScript(() => {
-        Object.defineProperty(navigator, "canShare", { value: (data) => data.files?.[0]?.type === "image/png" });
         Object.defineProperty(navigator, "share", { value: async (data) => {
-          window.sharedGift = { text: data.text, name: data.files[0].name, size: data.files[0].size };
+          if (window.shareErrorName) throw new DOMException("Test sharing failure", window.shareErrorName);
+          window.sharedGift = data;
         } });
       });
       const page = await context.newPage();
       try {
-        for (const long of [false, true, true, true]) {
+        for (const long of [false, true]) {
           await page.goto(`${base}/?t=u`);
           const url = await page.evaluate(async (longGift) => {
             const text = (length, offset) => Array.from({ length }, (_, i) =>
@@ -399,30 +414,125 @@ test("production browser flows render all templates and recover a mocked checkou
           }, long);
           await page.reload();
           await page.locator("#download-gift-card").waitFor({ state: "visible", timeout: 10000 });
-          const imageData = await page.evaluate(async () => {
-            const source = document.getElementById("gift-card-preview");
-            const scaled = document.createElement("canvas");
-            scaled.width = 1024;
-            scaled.height = 1600;
-            scaled.getContext("2d").drawImage(source, 0, 0, scaled.width, scaled.height);
-            const jpeg = new Image();
-            jpeg.src = scaled.toDataURL("image/jpeg", 0.82);
-            await jpeg.decode();
-            scaled.getContext("2d").drawImage(jpeg, 0, 0);
-            return scaled.toDataURL("image/png").split(",")[1];
-          });
-          const image = PNG.sync.read(Buffer.from(imageData, "base64"));
-          const decoded = jsQR(new Uint8ClampedArray(image.data), image.width, image.height);
-          assert.ok(decoded, `QR should scan after resizing and JPEG compression (${long ? "long" : "short"} gift)`);
-          assert.equal(decoded.data, url);
-          await page.locator("#share-gift-card").click();
+          for (const width of long ? [1024] : [768, 1024]) {
+            const imageData = await page.evaluate(async (width) => {
+              const source = document.getElementById("gift-card-preview");
+              const scaled = document.createElement("canvas");
+              scaled.width = width;
+              scaled.height = Math.round(source.height * scaled.width / source.width);
+              scaled.getContext("2d").drawImage(source, 0, 0, scaled.width, scaled.height);
+              const jpeg = new Image();
+              jpeg.src = scaled.toDataURL("image/jpeg", 0.82);
+              await jpeg.decode();
+              scaled.getContext("2d").drawImage(jpeg, 0, 0);
+              return scaled.toDataURL("image/png").split(",")[1];
+            }, width);
+            const image = PNG.sync.read(Buffer.from(imageData, "base64"));
+            const decoded = jsQR(new Uint8ClampedArray(image.data), image.width, image.height);
+            assert.ok(decoded, `QR should scan after JPEG compression at ${width}px (${long ? "long" : "short"} gift)`);
+            assert.equal(decoded.data, url);
+          }
+          const [download] = await Promise.all([
+            page.waitForEvent("download"),
+            page.locator("#download-gift-card").click()
+          ]);
+          assert.equal(download.suggestedFilename(), "scanora-gift.png");
+          const chunks = [];
+          for await (const chunk of await download.createReadStream()) chunks.push(chunk);
+          assert.ok(PNG.sync.read(Buffer.concat(chunks)).width > 0, "Download card must deliver a PNG");
+          await page.locator("#share-gift").click();
           const shared = await page.evaluate(() => window.sharedGift);
-          assert.equal(shared.name, "scanora-gift.png");
-          assert.ok(shared.size > 10000);
-          assert.ok(shared.text.includes(url));
+          assert.equal(shared.url, url);
+          assert.equal(shared.files, undefined);
+          assert.equal(await page.locator("#result-status").textContent(), "");
           assert.equal(await page.locator("#gift-qr").count(), 0);
+          if (!long) {
+            for (const width of [320, 768]) {
+              await page.setViewportSize({ width, height: 800 });
+              const layout = await page.locator("#result").evaluate((result) => {
+                const image = result.querySelector("canvas").getBoundingClientRect();
+                const actions = result.querySelector(".result-actions").getBoundingClientRect();
+                const buttons = [...result.querySelectorAll(".result-actions a")].map((node) =>
+                  node.getBoundingClientRect().toJSON());
+                return { image: image.toJSON(), actions: actions.toJSON(), buttons };
+              });
+              assert.ok(layout.actions.top >= layout.image.bottom, "Both actions must be below the card");
+              assert.ok(Math.abs(layout.actions.left - layout.image.left) < 1);
+              assert.ok(Math.abs(layout.actions.width - layout.image.width) < 1);
+              assert.equal(layout.buttons[0].top, layout.buttons[1].top);
+              assert.equal(layout.buttons[0].height, layout.buttons[1].height);
+              assert.ok(Math.abs(layout.buttons[0].width - layout.buttons[1].width) < 1);
+            }
+            await page.setViewportSize({ width: 1280, height: 720 });
+          }
         }
+        await page.evaluate(() => { window.shareErrorName = "AbortError"; });
+        await page.locator("#share-gift").click();
+        assert.equal(await page.locator("#result-status").textContent(), "");
+        await page.evaluate(() => { window.shareErrorName = "NotAllowedError"; });
+        await page.locator("#share-gift").click();
+        await page.getByText("Sharing could not open. Tap Share gift again to send it on WhatsApp.").waitFor();
+        const href = await page.locator("#share-gift").getAttribute("href");
+        const [popup] = await Promise.all([page.waitForEvent("popup"), page.locator("#share-gift").click()]);
+        await popup.waitForURL(href);
+        await popup.close();
       } finally { await context.close(); }
+    });
+    await t.test("UPI chooser supports app selection, QR, cancellation and unsupported browsers", async () => {
+      for (const kind of ["mobile", "desktop", "unsupported"]) {
+        const context = await browser.newContext({
+          reducedMotion: "reduce",
+          ...(kind === "mobile" ? { viewport: { width: 375, height: 812 }, userAgent: "Mozilla/5.0 (Linux; Android 14) Chrome/131 Mobile" } : {})
+        });
+        await context.route(`${base}/**`, routeBuild());
+        await context.addInitScript(mockResumableCheckout);
+        if (kind === "unsupported") await context.addInitScript(() => { window.cashfreeLoadError = true; });
+        const id = `sc_${"7".repeat(32)}`;
+        let created = 0;
+        let state = "unpaid";
+        await context.route(`${base}/api/cashfree-create-order`, async (route) => {
+          created++;
+          await route.fulfill({ json: { order_id: id, payment_session_id: "session_demo", mode: "sandbox", amount: 1 } });
+        });
+        await context.route(`${base}/api/cashfree-check-order`, async (route) => {
+          await route.fulfill({ json: { state, order_id: id } });
+        });
+        const page = await context.newPage();
+        try {
+          await page.goto(`${base}/?t=u`);
+          await page.locator('[name="wish"]').fill("Just for you");
+          await page.locator("#preview-submit").click();
+          await page.waitForURL(`${base}/preview?t=u`);
+          await page.locator("#preview-policy-accept").check();
+          await page.locator("#preview-unlock").click();
+          if (kind === "unsupported") {
+            await page.waitForFunction(() => !document.getElementById("purchase").disabled);
+            assert.equal(await page.locator("#upi-dialog").isVisible(), false);
+            assert.equal(await page.locator("#result").isHidden(), true);
+            assert.equal(await page.evaluate(() => window.checkoutOpens.length), 0);
+            assert.match(await page.locator("#form-error").textContent(), /could not confirm|UPI is unavailable/);
+          } else {
+            await page.locator("#upi-dialog").waitFor({ state: "visible" });
+            if (kind === "mobile") {
+              assert.equal(await page.locator("#upi-apps button").count(), 3);
+              assert.equal(await page.evaluate(() => window.checkoutOpens.length), 0);
+              await page.getByRole("button", { name: "Google Pay", exact: true }).click();
+            }
+            await page.waitForFunction(() => window.checkoutOpens.length === 1);
+            assert.equal(created, 1);
+            await page.locator("#upi-close").click();
+            await page.waitForFunction(() => !document.getElementById("purchase").disabled);
+            assert.equal(await page.locator("#result").isHidden(), true, "closing payment does not unlock a gift");
+          }
+          assert.equal(created, 1);
+          state = "paid";
+          await page.reload();
+          await page.locator("#download-gift-card").waitFor({ state: "visible" });
+          assert.equal(await page.locator("#checkout").isHidden(), true);
+          assert.equal(await page.evaluate(() => localStorage.getItem("scanora-payment-recovery-v1")), null);
+          assert.equal(created, 1, "verified recovery does not create another charge");
+        } finally { await context.close(); }
+      }
     });
     await t.test("oversized legacy gift links still show the link when a QR cannot fit", async () => {
       const context = await browser.newContext();
@@ -442,10 +552,10 @@ test("production browser flows render all templates and recover a mocked checkou
         await page.reload();
         await page.locator("#result-error").waitFor({ state: "visible" });
         assert.match(await page.locator("#result-error").textContent(), /too long.*share its link/);
-        assert.equal(await page.locator("#gift-url").inputValue(), url);
+        assert.equal(await giftUrlFor(page), url);
         assert.equal(await page.locator("#gift-card-preview").isHidden(), true);
         assert.equal(await page.locator("#download-gift-card").isHidden(), true);
-        assert.equal(await page.locator("#share-gift-card").isDisabled(), true);
+        assert.equal(await page.locator("#share-gift").isVisible(), true);
       } finally { await context.close(); }
     });
     await t.test("saved paid checkouts restore the original gift without a Checkout response", async () => {
@@ -471,7 +581,7 @@ test("production browser flows render all templates and recover a mocked checkou
           assert.notEqual(savedToken, previewToken, "a fresh IV must not make an unchanged gift a different purchase");
           await page.locator("#result").waitFor({ state: "visible" });
           await page.waitForFunction(() => localStorage.getItem("scanora-payment-recovery-v1") === null);
-          assert.equal(await page.locator("#gift-url").inputValue(), `${base}/g#${savedToken}`);
+          assert.equal(await giftUrlFor(page), `${base}/g#${savedToken}`);
           assert.deepEqual(checked, [{ order_id: "order_saved123", template_type: "gift" }]);
           assert.deepEqual(created, []);
           assert.equal(await page.locator("#recovery").count(), 0);
@@ -485,7 +595,7 @@ test("production browser flows render all templates and recover a mocked checkou
           } else {
             await page.reload();
             await page.locator("#result").waitFor({ state: "visible" });
-            assert.equal(await page.locator("#gift-url").inputValue(), `${base}/g#${savedToken}`);
+            assert.equal(await giftUrlFor(page), `${base}/g#${savedToken}`);
             assert.equal(checked.length, 1);
           }
         } finally { await context.close(); }
@@ -564,13 +674,14 @@ test("production browser flows render all templates and recover a mocked checkou
         state = "paid";
         await page.reload();
         await page.locator("#result").waitFor({ state: "visible" });
-        assert.equal(await page.locator("#gift-url").inputValue(), `${base}/g#${savedToken}`);
+        assert.equal(await giftUrlFor(page), `${base}/g#${savedToken}`);
       } finally { await context.close(); }
     });
     await t.test("Wish without a date previews, pays and opens without date panels", async () => {
       const context = await browser.newContext({ reducedMotion: "reduce" });
       await context.route(`${base}/**`, routeBuild());
-      await context.addInitScript(() => { window.Cashfree = () => ({ checkout: async () => {} }); });
+      await context.addInitScript(mockResumableCheckout);
+      await context.addInitScript(() => { window.completeCashfreePayments = true; });
       const id = `sc_${"f".repeat(32)}`;
       await context.route(`${base}/api/cashfree-create-order`, async (route) => {
         await route.fulfill({ json: { order_id: id, payment_session_id: "session_test", mode: "sandbox", amount: 1 } });
@@ -598,13 +709,12 @@ test("production browser flows render all templates and recover a mocked checkou
         await page.locator("#letter-screen").waitFor({ state: "visible" });
         assert.equal(await page.locator("#letter-text").textContent(), "Wishing you a lovely Christmas.");
         await page.goBack();
+        await page.locator("#preview-policy-accept").check();
         await page.locator("#preview-unlock").click();
         await page.waitForURL(`${base}/?t=u#purchase`);
-        assert.equal(await page.locator("#checkout-date").isHidden(), true);
-        await page.locator("#policy-accept").check();
-        await page.locator("#purchase").click();
+        assert.equal(await page.locator(".checkout-summary").count(), 0);
         await page.locator("#download-gift-card").waitFor({ state: "visible" });
-        const url = await page.locator("#gift-url").inputValue();
+        const url = await giftUrlFor(page);
         await page.goto(url);
         await page.locator("#gift").waitFor({ state: "visible" });
         assert.equal(await page.locator(".timer").isHidden(), true);
@@ -650,7 +760,7 @@ test("production browser flows render all templates and recover a mocked checkou
         await page.reload();
         await page.locator("#result").waitFor({ state: "visible" });
         await page.waitForFunction(() => localStorage.getItem("scanora-payment-recovery-v1") === null);
-        assert.equal(await page.locator("#gift-url").inputValue(), `${base}/g#${token}`);
+        assert.equal(await giftUrlFor(page), `${base}/g#${token}`);
         assert.ok(checks.length >= 2);
       } finally { await context.close(); }
     });
@@ -894,14 +1004,12 @@ test("production browser flows render all templates and recover a mocked checkou
             return {
               documentWidth: document.documentElement.scrollWidth,
               bannerOutsideViewport: previewVisible && bannerRect.bottom > innerHeight + 1,
-              bannerBackground: previewVisible ? getComputedStyle(banner).backgroundColor : "rgba(0, 0, 0, 0)",
               bannerPosition: previewVisible ? getComputedStyle(banner).position : "fixed",
               timerRows: new Set(timerCells.map((cell) => Math.round(cell.getBoundingClientRect().top))).size
             };
           });
           assert.ok(layout.documentWidth <= width, `${stage} overflows at ${width}px (${layout.documentWidth}px)`);
           assert.equal(layout.bannerOutsideViewport, false, `${stage} clips the preview button at ${width}px`);
-          assert.equal(layout.bannerBackground, "rgba(0, 0, 0, 0)", `${stage} adds a preview background bar`);
           assert.equal(layout.bannerPosition, "fixed");
           assert.ok(layout.timerRows <= 1, `${stage} splits the timer into rows at ${width}px`);
         }
@@ -999,9 +1107,11 @@ test("production browser flows render all templates and recover a mocked checkou
           assert.equal(layout.bird.width, 104);
           assert.ok(layout.bird.bottom <= layout.viewportHeight, "The full-size bird should remain within the first mobile screen.");
           if (viewport.height >= 795) {
-            const bottomSpace = layout.viewportHeight - 104 - layout.noteBottom;
-            assert.ok(bottomSpace >= 23 && bottomSpace <= 25, `The available screen should have balanced 24px top/bottom padding, not ${bottomSpace}px of empty space below.`);
-            assert.ok(layout.noteBottom <= layout.unlockTop - 12, "Balanced spacing must keep the note clear of the floating unlock button.");
+            await page.locator("#open-letter").scrollIntoViewIfNeeded();
+            await page.locator("#open-letter").evaluate((note) => note.scrollIntoView({ block: "center" }));
+            assert.equal(await page.locator("#open-letter").evaluate((note) =>
+              note.getBoundingClientRect().bottom <= document.getElementById("preview-banner").getBoundingClientRect().top - 12
+            ), true, "The note must scroll clear of the preview payment controls.");
           }
         }
         await page.locator("#open-letter").click();

@@ -109,10 +109,12 @@ function setPreviewRecovery(saved) {
   const actions = banner.querySelector(".preview-actions");
   if (!originalPreviewAction) originalPreviewAction = el("preview-unlock");
   if (!saved) {
+    el("preview-consent").hidden = false;
     actions.replaceChildren(originalPreviewAction);
     banner.setAttribute("aria-label", "Preview actions");
     return;
   }
+  el("preview-consent").hidden = true;
 
   const copy = document.createElement("button");
   copy.type = "button";
@@ -469,7 +471,7 @@ async function start() {
   if (preview) {
     const templateCode = new URLSearchParams(location.search).get("t");
     if (["u", "w"].includes(templateCode)) {
-      el("preview-unlock").href = `/?t=${templateCode}#purchase`;
+      el("preview-unlock").href = `/?t=${templateCode}&pay=1#purchase`;
     }
     const data = window.sessionStorage.getItem(previewStorageKey);
     if (!data) throw new Error("No preview found. Return to the form to create your gift.");
@@ -490,6 +492,21 @@ async function start() {
 }
 window.addEventListener("pageshow", () => {
   refreshPreviewRecovery().catch((error) => console.error("Could not refresh the unlocked preview:", error));
+});
+el("preview-unlock").addEventListener("click", (event) => {
+  const consent = el("preview-policy-accept");
+  if (!consent.reportValidity()) {
+    event.preventDefault();
+    return;
+  }
+  try {
+    sessionStorage.setItem("scanora-payment-consent", "accepted");
+  } catch (error) {
+    event.preventDefault();
+    console.error("Could not save payment consent:", error);
+    el("error").textContent = "Enable browser storage before paying so your gift can be restored.";
+    el("error").hidden = false;
+  }
 });
 window.addEventListener("storage", (event) => {
   if (event.key === unlockedStorageKey) {

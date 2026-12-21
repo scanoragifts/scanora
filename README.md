@@ -87,8 +87,11 @@ Configure these Pages environment variables separately for Preview and Productio
 Do not prefix secrets with `VITE_`, because Vite would expose them to browser
 code. The application sends `9999999999` as the customer phone placeholder.
 Confirm with Cashfree that this number is permitted and whether it receives
-SMS or OTPs; it must not be used if it belongs to a third party. Cashfree's hosted
-checkout may still ask the customer for information. Before enabling live
+SMS or OTPs; it must not be used if it belongs to a third party. Checkout uses
+Cashfree Elements (`upiApp` on mobile and `upiQr` on desktop) instead of the
+hosted contact/details screen. Confirm that these components are enabled for
+the merchant account. App availability and intent behavior depend on the browser;
+custom WebViews may not support app buttons. Before enabling live
 credentials, whitelist each checkout domain in the Cashfree dashboard and test
 on a sandbox deployment: mobile UPI intent, desktop UPI QR, cancellation,
 delayed confirmation, and same-browser recovery. Redeploy after changing Pages
@@ -105,24 +108,27 @@ is local build and test tooling; it is not deployed.
 
 1. The visitor selects a template, enters details, and previews it for free.
    The form draft and optional `?ref=SHOP101` referral are kept in
-   `sessionStorage`.
+   `sessionStorage`. Consent is collected on the preview. The Pay button starts
+   checkout without a separate input-confirmation screen.
 2. `/api/cashfree-create-order` creates a fixed ₹1 INR UPI-only Cashfree order
    with the fixed phone placeholder, referral and template; Scanora does
    not request the customer's phone number. Scanora does not store a commission
    or customer database.
-3. The browser saves the order and gift token before redirecting to Cashfree's
-   hosted checkout. `/api/cashfree-check-order` checks the matching order,
+3. The browser saves the order and gift token before showing the UPI app chooser
+   or payment QR. `/api/cashfree-check-order` checks the matching order,
    captured UPI payment, amount, currency, template and refunds with Cashfree.
    The redirect alone is not proof of payment.
 4. After verification, the browser uses the preview's encrypted gift URL.
-   Wish gifts get a personalised downloadable PNG card containing the wish
-   and a locally generated QR code. On browsers supporting file sharing, the
-   native share sheet sends the PNG and link together; select WhatsApp and check
-   that the link was included. Otherwise download the image, attach it in
-   WhatsApp and send the link separately. If a link is too long for a QR code,
-   an explicit message offers the link instead. Wedding Invitations retain
-   their existing downloadable QR and sharing actions. The unlocked result is
-   saved in local and session storage for same-browser refresh/recovery.
+   The result page has two aligned actions below the card for both templates: **Download card** saves
+   a floral PNG keepsake; **Share gift** sends the gift link through the native
+   share sheet, or opens WhatsApp when native sharing is unavailable. A failed
+   share offers WhatsApp on the next tap; cancelling makes no changes.
+   The card uses a large greeting, wish or names, and a personal closing line, without
+   small-print taglines. Its burgundy QR has rounded modules and finder frames,
+   with a clear four-module quiet zone and no artwork over its data. Longer links
+   receive a larger code to preserve readability. If a link cannot fit in a QR,
+   an explicit error appears and Share gift remains available. The unlocked
+   result is saved in local and session storage for same-browser recovery.
 5. Saved checkout details are checked automatically on return and when
    connectivity or page visibility returns. The Cashfree check returns only an
    order reference and `paid`, `pending`, `unpaid` or `expired` state, never
