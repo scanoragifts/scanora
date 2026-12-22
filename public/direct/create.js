@@ -1,7 +1,6 @@
 "use strict";
 
 import { makeGiftCard } from "./gift-card.js";
-import { openUpiCheckout } from "./upi-checkout.js";
 
 const form = document.getElementById("create-form");
 const errorNode = document.getElementById("form-error");
@@ -85,15 +84,13 @@ let checkoutOpen = false;
 let purchaseBusy = false;
 let unlockedGift;
 let paymentMessage = "";
-let unlockedGiftUrl;
-let sharingGift = false;
 let giftCardObjectUrl;
 let giftCardRevision = 0;
 const delayedPaymentMessage = "Payment confirmation is taking a little longer. Please try again shortly, or contact us if you were charged.";
 let giftUnlocked = false;
-let price = 1;
+let price = 19;
 let savingForm = false;
-const priceFor = { gift: 1, wedding: 1 };
+const priceFor = { gift: 19, wedding: 19 };
 function templateFor(niche) {
   return niche === "wedding" ? "wedding" : "gift";
 }
@@ -400,7 +397,7 @@ function validGiftUrl(value) {
 function saveUnlocked(url, paymentId, order) {
   const value = { url, paymentId, order: order || null, savedAt: new Date().toISOString() };
   if (writeStored(unlockedKey, JSON.stringify(value)) === 0) {
-    errorNode.textContent = "Your gift is ready. Please save the link now; this browser could not save a copy.";
+    errorNode.textContent = "Your gift is ready. Download your card now; this browser could not save a copy.";
   }
 }
 async function showResult(url, { paymentId = "", order = null, restore = false } = {}) {
@@ -409,28 +406,15 @@ async function showResult(url, { paymentId = "", order = null, restore = false }
   const gift = await window.ScanoraGiftCodec.decode(decodeURIComponent(new URL(giftUrl).hash.slice(1)));
   unlockedGift = gift;
   const revision = ++giftCardRevision;
-  unlockedGiftUrl = giftUrl;
   if (giftCardObjectUrl) URL.revokeObjectURL(giftCardObjectUrl);
   giftCardObjectUrl = undefined;
   document.getElementById("download-gift-card").hidden = true;
   document.getElementById("gift-card-preview").hidden = true;
-  document.getElementById("result-status").textContent = "";
   const niche = gift.template === "wedding" ? "wedding" : "gift";
   const isWish = niche === "gift";
-  const share = document.getElementById("share-gift");
-  delete share.dataset.whatsappFallback;
-  share.href =
-    `https://wa.me/?text=${encodeURIComponent(`${niche === "wedding" ? "Our wedding invitation is here:" :
-      "A little something, just for you:"} ${giftUrl}`)}`;
   document.getElementById("gift-card-result").hidden = false;
-  document.getElementById("result-description").textContent = isWish
-    ? "A thoughtful surprise, ready for someone special."
-    : "Your next chapter is ready to share with your guests.";
-  document.getElementById("result-privacy").textContent = "Anyone with the card or link can open and share the gift.";
-  document.getElementById("result-title").textContent = niche === "wedding"
-    ? "Your invitation is ready." : "Your gift is ready.";
-  document.getElementById("result-wish").textContent = isWish
-    ? gift.wish : `${gift.partner2} & ${gift.partner1}`;
+  document.getElementById("result").setAttribute("aria-label", niche === "wedding"
+    ? "Your invitation is ready" : "Your gift is ready");
   document.getElementById("result").hidden = false;
   giftUnlocked = previewed
     ? JSON.stringify(gift) === JSON.stringify(await window.ScanoraGiftCodec.decode(previewed.token))
@@ -444,7 +428,7 @@ async function showResult(url, { paymentId = "", order = null, restore = false }
   }, revision).catch((error) => {
     console.error("Could not generate the share image:", error);
     if (revision !== giftCardRevision) return;
-    document.getElementById("result-error").textContent = `${error.message} Use Share gift to send your link.`;
+    document.getElementById("result-error").textContent = `${error.message} Contact support for help recovering your gift.`;
   });
   document.getElementById("result").scrollIntoView({ behavior: "smooth" });
 }
@@ -461,23 +445,6 @@ async function renderGiftCard(url, gift, revision) {
   download.href = giftCardObjectUrl;
   download.hidden = false;
 }
-document.getElementById("share-gift").addEventListener("click", async (event) => {
-  const share = event.currentTarget;
-  if (typeof navigator.share !== "function" || share.dataset.whatsappFallback) return;
-  event.preventDefault();
-  if (sharingGift) return;
-  sharingGift = true;
-  const status = document.getElementById("result-status");
-  status.textContent = "";
-  try {
-    await navigator.share({ title: "Made just for you", url: unlockedGiftUrl });
-  } catch (error) {
-    if (error.name === "AbortError") return;
-    console.error("Could not share the gift link:", error);
-    share.dataset.whatsappFallback = "true";
-    status.textContent = "Sharing could not open. Tap Share gift again to send it on WhatsApp.";
-  } finally { sharingGift = false; }
-});
 function setPendingOrder(order) {
   pendingOrder = order;
   const saved = writeStored(recoveryKey, JSON.stringify(order));
@@ -668,7 +635,8 @@ async function launchCashfree(order, giftForCheckout) {
   }
   checkoutOpen = true;
   const cashfree = window.Cashfree({ mode: order.mode });
-  await openUpiCheckout(cashfree, order);
+  const result = await cashfree.checkout({ paymentSessionId: order.paymentSessionId, redirectTarget: "_self" });
+  if (result?.error) throw new Error("Payment checkout could not open. We will check its status before you can retry.");
   checkoutOpen = false;
   await checkPaymentAutomatically();
 }

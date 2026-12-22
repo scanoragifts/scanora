@@ -61,7 +61,7 @@
           <div id="letter-editor" hidden><label>Your letter<textarea name="letter" maxlength="500" disabled placeholder="Write a few words to share..."></textarea></label><p class="hint" id="letter-count">0 / 500 characters</p></div>
         </div>
         <button class="primary" id="preview-submit" type="submit">See my personalized preview <span aria-hidden="true">→</span></button>
-        <p class="hint">Preview for free. Unlock one gift for ₹1 total, with no subscription. <a href="/pricing">What's included?</a></p>
+        <p class="hint">Preview for free. Unlock one gift for ₹19 total, with no subscription. <a href="/pricing">What's included?</a></p>
         <p class="hint">Only include details you have permission to share, and avoid sensitive information. <a href="/privacy">How we handle your information</a>.</p>
       </form>
     </section>
@@ -69,35 +69,20 @@
       <p class="eyebrow">READY TO SURPRISE YOUR LOVE?</p>
       <label class="policy-acknowledgement"><input id="policy-accept" type="checkbox" required><span>I'm 18+ and agree to the <a href="/terms" target="_blank" rel="noopener noreferrer" aria-label="Terms and Conditions (opens in a new tab)">Terms</a> &amp; <a href="/refunds" target="_blank" rel="noopener noreferrer" aria-label="Cancellation and Refund Policy (opens in a new tab)">Refunds</a>, and have read the <a href="/privacy" target="_blank" rel="noopener noreferrer" aria-label="Privacy Policy (opens in a new tab)">Privacy Policy</a>.</span></label>
       <div class="checkout-actions">
-        <button class="primary purchase" id="purchase" type="button" hidden>Pay ₹1 &amp; unlock gift</button>
+        <button class="primary purchase" id="purchase" type="button" hidden>Pay ₹19 &amp; unlock gift</button>
         <a class="secondary checkout-icon" href="/preview" aria-label="Back to preview" title="Back to preview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5m7-7-7 7 7 7"/></svg></a>
         <a class="secondary checkout-icon" href="/" aria-label="Edit gift details" title="Edit gift details"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 4 4 4M4 20l4-1L20 7a2.12 2.12 0 0 0-3-3L5 16l-1 4Z"/></svg></a>
       </div>
     </section>
     <p class="error" id="form-error" role="alert"></p>
-    <section id="result" class="card result" hidden aria-labelledby="result-title">
-      <div class="result-seal" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m8 16 5 5L24 10"/></svg></div>
-      <p class="eyebrow">MADE BY YOU. MEANT FOR THEM.</p><h2 id="result-title">Your gift is ready.</h2>
-      <p id="result-description">Save your link or download the QR code, then share it with your loved ones.</p>
-      <p id="result-wish" class="result-wish"></p>
+    <section id="result" class="card result" hidden aria-label="Your gift is ready">
       <div id="gift-card-result" class="gift-card-result" hidden>
         <canvas id="gift-card-preview" aria-label="Your personalised gift card with a QR code to open the surprise" hidden></canvas>
+        <a id="download-gift-card" class="download-icon" download="scanora-gift.png" aria-label="Download gift card" title="Download gift card" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 17v3h16v-3"/></svg></a>
       </div>
-      <div class="actions result-actions"><a id="download-gift-card" class="secondary" download="scanora-gift.png" hidden>Download card</a><a id="share-gift" class="primary" target="_blank" rel="noopener noreferrer">Share gift</a></div>
-      <p id="result-status" class="hint" role="status"></p>
-      <p id="result-privacy" class="hint">Anyone with the link can open and share the gift.</p>
       <p class="error" id="result-error" role="alert"></p>
     </section>
   </main>
-  <dialog id="upi-dialog" class="upi-dialog" aria-labelledby="upi-amount" aria-describedby="upi-status">
-    <button id="upi-close" class="upi-close" type="button" aria-label="Close payment">&times;</button>
-    <p class="eyebrow">SECURE UPI PAYMENT</p>
-    <h2 id="upi-amount">Pay ₹1</h2>
-    <p id="upi-status" role="status"></p>
-    <div id="upi-apps" class="upi-apps"></div>
-    <div id="upi-payment-qr"></div>
-    <p class="hint">Powered by Cashfree. Never share your UPI PIN.</p>
-  </dialog>
   <footer class="site-footer">
     <p class="footer-brand">scanora <span>Thoughtful gifts. Clear promises.</span></p>
     <nav aria-label="Business and policies">

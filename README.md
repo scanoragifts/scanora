@@ -2,7 +2,7 @@
 
 Scanora is a static-first digital gift creator offering only a Wish keepsake and
 a Wedding Invitation. Both
-templates temporarily cost ₹1 as a one-time payment for testing.
+templates cost ₹19 as a one-time payment.
 
 Responsive templates retain the six-unit timer in one row and the transparent
 floating preview action. Wedding names shrink to fit their
@@ -88,10 +88,9 @@ Do not prefix secrets with `VITE_`, because Vite would expose them to browser
 code. The application sends `9999999999` as the customer phone placeholder.
 Confirm with Cashfree that this number is permitted and whether it receives
 SMS or OTPs; it must not be used if it belongs to a third party. Checkout uses
-Cashfree Elements (`upiApp` on mobile and `upiQr` on desktop) instead of the
-hosted contact/details screen. Confirm that these components are enabled for
-the merchant account. App availability and intent behavior depend on the browser;
-custom WebViews may not support app buttons. Before enabling live
+Cashfree's hosted UPI checkout. On Android, the system can show installed UPI
+apps; iOS and in-app browsers have different limitations and may require an
+alternative payment option. Before enabling live
 credentials, whitelist each checkout domain in the Cashfree dashboard and test
 on a sandbox deployment: mobile UPI intent, desktop UPI QR, cancellation,
 delayed confirmation, and same-browser recovery. Redeploy after changing Pages
@@ -108,26 +107,23 @@ is local build and test tooling; it is not deployed.
 
 1. The visitor selects a template, enters details, and previews it for free.
    The form draft and optional `?ref=SHOP101` referral are kept in
-   `sessionStorage`. Consent is collected on the preview. The Pay button starts
-   checkout without a separate input-confirmation screen.
-2. `/api/cashfree-create-order` creates a fixed ₹1 INR UPI-only Cashfree order
+   `sessionStorage`. Tapping Pay asks the customer to confirm they are 18 or
+   older and accept the policies before checkout.
+2. `/api/cashfree-create-order` creates a fixed ₹19 INR UPI-only Cashfree order
    with the fixed phone placeholder, referral and template; Scanora does
    not request the customer's phone number. Scanora does not store a commission
    or customer database.
-3. The browser saves the order and gift token before showing the UPI app chooser
-   or payment QR. `/api/cashfree-check-order` checks the matching order,
+3. The browser saves the order and gift token before opening hosted checkout.
+   `/api/cashfree-check-order` checks the matching order,
    captured UPI payment, amount, currency, template and refunds with Cashfree.
    The redirect alone is not proof of payment.
 4. After verification, the browser uses the preview's encrypted gift URL.
-   The result page has two aligned actions below the card for both templates: **Download card** saves
-   a floral PNG keepsake; **Share gift** sends the gift link through the native
-   share sheet, or opens WhatsApp when native sharing is unavailable. A failed
-   share offers WhatsApp on the next tap; cancelling makes no changes.
+   The result page displays a floral PNG keepsake with a download icon.
    The card uses a large greeting, wish or names, and a personal closing line, without
    small-print taglines. Its burgundy QR has rounded modules and finder frames,
    with a clear four-module quiet zone and no artwork over its data. Longer links
    receive a larger code to preserve readability. If a link cannot fit in a QR,
-   an explicit error appears and Share gift remains available. The unlocked
+   an explicit error appears. The unlocked
    result is saved in local and session storage for same-browser recovery.
 5. Saved checkout details are checked automatically on return and when
    connectivity or page visibility returns. The Cashfree check returns only an

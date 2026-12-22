@@ -232,10 +232,12 @@
   .heartbeat-icon,.calendar-icon{width:64px;height:58px}
   .gift-body .timer{padding:22px 4px}
 }
-.gift-body .preview-banner{width:min(calc(100% - 16px),370px);border:1px solid var(--line);border-right:0;border-radius:18px 0 0 18px;background:#fffdf9;padding:12px 16px;box-shadow:0 8px 30px #483b2c12}
 .preview-consent{display:flex;gap:8px;align-items:flex-start;font-size:10px;font-weight:400;line-height:1.6;margin-bottom:10px}
 .preview-consent input{width:16px;height:16px;min-height:0;margin:0;flex:none}
-.gift-body.gift-preview .preview-consent a{display:inline;min-height:0;padding:0;box-shadow:none;font-size:inherit;text-decoration:underline}
-.gift-body .preview-banner .preview-unlock{border-radius:10px;width:100%}
+.consent-actions{display:flex;justify-content:center;gap:10px;margin-top:20px}
+.gift-card-result{position:relative;width:min(100%,380px);margin:28px auto 0}
+.gift-card-result canvas{width:100%;margin:0}
+.download-icon{position:absolute;right:12px;bottom:12px;display:grid;place-items:center;width:48px;height:48px;border-radius:50%;background:#fffdfa;color:var(--ink);box-shadow:0 4px 16px #58372840}
+.download-icon svg{width:24px;height:24px}
 .gift-body.gift-preview{padding-bottom:calc(160px + env(safe-area-inset-bottom,0px))}
 .gift-body.wedding-gift.gift-preview .keepsake{min-height:calc(100svh - 160px - env(safe-area-inset-bottom,0px))}

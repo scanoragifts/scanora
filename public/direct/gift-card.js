@@ -101,7 +101,7 @@ function qrFor(url, qrCode) {
       return qrCode.create(url, { errorCorrectionLevel: "L" });
     } catch (fallbackError) {
       console.error("Could not encode the gift link as a QR code:", error, fallbackError);
-      throw new Error("This gift is too long to fit in a scannable card. Please share its link instead.");
+      throw new Error("This gift is too long to fit in a scannable card.");
     }
   }
 }

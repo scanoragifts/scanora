@@ -1,4 +1,4 @@
-export const currentOrderAmount = 1;
+export const currentOrderAmount = 19;
 
 export function cashfreeConfig(env) {
   if (!env.CASHFREE_CLIENT_ID || !env.CASHFREE_CLIENT_SECRET ||

@@ -109,13 +109,10 @@ function setPreviewRecovery(saved) {
   const actions = banner.querySelector(".preview-actions");
   if (!originalPreviewAction) originalPreviewAction = el("preview-unlock");
   if (!saved) {
-    el("preview-consent").hidden = false;
     actions.replaceChildren(originalPreviewAction);
     banner.setAttribute("aria-label", "Preview actions");
     return;
   }
-  el("preview-consent").hidden = true;
-
   const copy = document.createElement("button");
   copy.type = "button";
   copy.className = "secondary";
@@ -494,16 +491,21 @@ window.addEventListener("pageshow", () => {
   refreshPreviewRecovery().catch((error) => console.error("Could not refresh the unlocked preview:", error));
 });
 el("preview-unlock").addEventListener("click", (event) => {
+  event.preventDefault();
+  el("consent-dialog").showModal();
+});
+el("consent-no").addEventListener("click", () => el("consent-dialog").close());
+el("consent-yes").addEventListener("click", () => {
   const consent = el("preview-policy-accept");
   if (!consent.reportValidity()) {
-    event.preventDefault();
     return;
   }
   try {
     sessionStorage.setItem("scanora-payment-consent", "accepted");
+    location.href = el("preview-unlock").href;
   } catch (error) {
-    event.preventDefault();
     console.error("Could not save payment consent:", error);
+    el("consent-dialog").close();
     el("error").textContent = "Enable browser storage before paying so your gift can be restored.";
     el("error").hidden = false;
   }
