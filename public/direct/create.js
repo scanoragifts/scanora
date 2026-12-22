@@ -732,17 +732,6 @@ async function start() {
   }
   showCheckout();
   await checkPaymentAutomatically();
-  if (params.get("pay") === "1") {
-    const accepted = sessionStorage.getItem("scanora-payment-consent") === "accepted";
-    sessionStorage.removeItem("scanora-payment-consent");
-    const url = new URL(location.href);
-    url.searchParams.delete("pay");
-    history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
-    if (accepted && previewed && !giftUnlocked) {
-      document.getElementById("policy-accept").checked = true;
-      purchase.click();
-    }
-  }
 }
 form.addEventListener("input", () => {
   updateLetterChoice();

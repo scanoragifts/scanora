@@ -107,8 +107,8 @@ is local build and test tooling; it is not deployed.
 
 1. The visitor selects a template, enters details, and previews it for free.
    The form draft and optional `?ref=SHOP101` referral are kept in
-   `sessionStorage`. Tapping Pay asks the customer to confirm they are 18 or
-   older and accept the policies before checkout.
+   `sessionStorage`. Tapping Pay opens checkout, where the customer confirms
+   they are 18 or older and accepts the policies before paying.
 2. `/api/cashfree-create-order` creates a fixed ₹19 INR UPI-only Cashfree order
    with the fixed phone placeholder, referral and template; Scanora does
    not request the customer's phone number. Scanora does not store a commission

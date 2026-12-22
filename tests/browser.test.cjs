@@ -292,18 +292,14 @@ test("production browser flows render all templates and recover a mocked checkou
           assert.ok(Math.abs(buttonPosition - await page.evaluate(() => innerWidth)) < 2, "pay button stays at the side");
           if (niche === "gift") assert.match(await page.locator(".reveal-label").textContent(), /Tap to read your letter/);
           await page.locator("#preview-unlock").click();
-          assert.equal(new URL(page.url()).pathname, "/preview");
-          assert.equal(orderRequests.length, 0, "paying requires consent on the preview");
-          assert.equal(await page.locator("#consent-dialog").isVisible(), true);
-          await page.locator("#consent-no").click();
-          assert.equal(await page.locator("#consent-dialog").isVisible(), false);
-          assert.equal(orderRequests.length, 0);
-          await page.locator("#preview-unlock").click();
-          await page.locator("#consent-yes").click();
-          assert.equal(orderRequests.length, 0, "policy acceptance is required");
-          await page.locator("#preview-policy-accept").check();
-          await page.locator("#consent-yes").click();
           await page.waitForURL(`${base}/${code ? `?t=${code}` : ""}#purchase`);
+          await page.locator("#checkout").waitFor({ state: "visible" });
+          assert.equal(await page.locator("#consent-dialog").count(), 0);
+          assert.equal(await page.locator("#policy-accept").isChecked(), false);
+          await page.locator("#purchase").click();
+          assert.equal(orderRequests.length, 0, "age and policy acceptance is required");
+          await page.locator("#policy-accept").check();
+          await page.locator("#purchase").click();
           assert.equal(await page.locator('[name="niche"]').isHidden(), true);
           assert.equal(await page.locator(".checkout-summary").count(), 0);
           assert.equal(await page.locator("#no-refund-notice").count(), 0);
@@ -369,9 +365,9 @@ test("production browser flows render all templates and recover a mocked checkou
             await page.locator("#preview-submit").click();
             await page.waitForURL(`${base}/preview?t=w`);
             await page.locator("#preview-unlock").click();
-            await page.locator("#preview-policy-accept").check();
-            await page.locator("#consent-yes").click();
             await page.waitForURL(`${base}/?t=w#purchase`);
+            await page.locator("#policy-accept").check();
+            await page.locator("#purchase").click();
             await page.locator("#result").waitFor({ state: "visible" });
           }
         } finally {
@@ -471,8 +467,8 @@ test("production browser flows render all templates and recover a mocked checkou
           await page.locator("#preview-submit").click();
           await page.waitForURL(`${base}/preview?t=u`);
           await page.locator("#preview-unlock").click();
-          await page.locator("#preview-policy-accept").check();
-          await page.locator("#consent-yes").click();
+          await page.locator("#policy-accept").check();
+          await page.locator("#purchase").click();
           if (kind === "unsupported") {
             await page.waitForFunction(() => !document.getElementById("purchase").disabled);
             assert.equal(await page.locator("#result").isHidden(), true);
@@ -671,9 +667,9 @@ test("production browser flows render all templates and recover a mocked checkou
         assert.equal(await page.locator("#letter-text").textContent(), "Wishing you a lovely Christmas.");
         await page.goBack();
         await page.locator("#preview-unlock").click();
-        await page.locator("#preview-policy-accept").check();
-        await page.locator("#consent-yes").click();
         await page.waitForURL(`${base}/?t=u#purchase`);
+        await page.locator("#policy-accept").check();
+        await page.locator("#purchase").click();
         assert.equal(await page.locator(".checkout-summary").count(), 0);
         await page.locator("#download-gift-card").waitFor({ state: "visible" });
         const url = await giftUrlFor(page);
