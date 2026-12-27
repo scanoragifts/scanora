@@ -88,9 +88,9 @@ let giftCardObjectUrl;
 let giftCardRevision = 0;
 const delayedPaymentMessage = "Payment confirmation is taking a little longer. Please try again shortly, or contact us if you were charged.";
 let giftUnlocked = false;
-let price = 1;
+let price = 19;
 let savingForm = false;
-const priceFor = { gift: 1, wedding: 1 };
+const priceFor = { gift: 19, wedding: 19 };
 function templateFor(niche) {
   return niche === "wedding" ? "wedding" : "gift";
 }

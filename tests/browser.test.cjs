@@ -118,7 +118,7 @@ test("production browser flows render all templates and recover a mocked checkou
         await context.route(`${base}/api/cashfree-create-order`, async (route) => {
           orderRequests.push(route.request().postDataJSON());
           await route.fulfill({ json: {
-            order_id: `sc_${"a".repeat(32)}`, payment_session_id: "session_test", mode: "sandbox", amount: 1
+            order_id: `sc_${"a".repeat(32)}`, payment_session_id: "session_test", mode: "sandbox", amount: 19
           } });
         });
         await context.route(`${base}/api/cashfree-check-order`, async (route) => {
@@ -287,7 +287,7 @@ test("production browser flows render all templates and recover a mocked checkou
             await page.locator("#keepsake").waitFor({ state: "visible" });
           }
 
-          assert.match(await page.locator("#preview-unlock").textContent(), /₹1\b/);
+          assert.match(await page.locator("#preview-unlock").textContent(), /₹19/);
           const buttonPosition = await page.locator("#preview-unlock").evaluate((button) => button.getBoundingClientRect().right);
           assert.ok(Math.abs(buttonPosition - await page.evaluate(() => innerWidth)) < 2, "pay button stays at the side");
           if (niche === "gift") assert.match(await page.locator(".reveal-label").textContent(), /Tap to read your letter/);
@@ -455,7 +455,7 @@ test("production browser flows render all templates and recover a mocked checkou
         let state = "unpaid";
         await context.route(`${base}/api/cashfree-create-order`, async (route) => {
           created++;
-          await route.fulfill({ json: { order_id: id, payment_session_id: "session_demo", mode: "sandbox", amount: 1 } });
+          await route.fulfill({ json: { order_id: id, payment_session_id: "session_demo", mode: "sandbox", amount: 19 } });
         });
         await context.route(`${base}/api/cashfree-check-order`, async (route) => {
           await route.fulfill({ json: { state, order_id: id } });
@@ -529,7 +529,7 @@ test("production browser flows render all templates and recover a mocked checkou
         await context.route(`${base}/api/cashfree-create-order`, async (route) => {
           created.push(route.request().postDataJSON());
           await route.fulfill({ json: {
-            order_id: `sc_${"b".repeat(32)}`, payment_session_id: "session_new", mode: "sandbox", amount: 1
+            order_id: `sc_${"b".repeat(32)}`, payment_session_id: "session_new", mode: "sandbox", amount: 19
           } });
         });
         const page = await context.newPage();
@@ -617,7 +617,7 @@ test("production browser flows render all templates and recover a mocked checkou
         await page.evaluate((orderId) => {
           for (const storage of [localStorage, sessionStorage]) {
             const order = JSON.parse(storage.getItem("scanora-payment-recovery-v1"));
-            Object.assign(order, { provider: "cashfree", orderId, mode: "sandbox", paymentSessionId: "session_old", amount: 1900 });
+            Object.assign(order, { provider: "cashfree", orderId, mode: "sandbox", paymentSessionId: "session_old", amount: 100 });
             storage.setItem("scanora-payment-recovery-v1", JSON.stringify(order));
           }
         }, id);
@@ -641,7 +641,7 @@ test("production browser flows render all templates and recover a mocked checkou
       await context.addInitScript(() => { window.completeCashfreePayments = true; });
       const id = `sc_${"f".repeat(32)}`;
       await context.route(`${base}/api/cashfree-create-order`, async (route) => {
-        await route.fulfill({ json: { order_id: id, payment_session_id: "session_test", mode: "sandbox", amount: 1 } });
+        await route.fulfill({ json: { order_id: id, payment_session_id: "session_test", mode: "sandbox", amount: 19 } });
       });
       await context.route(`${base}/api/cashfree-check-order`, async (route) => {
         await route.fulfill({ json: { state: "paid", order_id: id } });
@@ -698,7 +698,7 @@ test("production browser flows render all templates and recover a mocked checkou
         const token = await page.evaluate(async (orderId) => {
           const gift = { v: 2, niche: "gift", template: "gift", wish: "Cashfree wish", date: "2090-02-14", letter: "" };
           const token = await window.ScanoraGiftCodec.encode(gift);
-          const order = { provider: "cashfree", orderId, mode: "sandbox", paymentSessionId: "session_saved", amount: 100,
+          const order = { provider: "cashfree", orderId, mode: "sandbox", paymentSessionId: "session_saved", amount: 1900,
             niche: "gift", template: "gift", templateType: "gift", giftToken: token };
           localStorage.setItem("scanora-payment-recovery-v1", JSON.stringify(order));
           sessionStorage.setItem("scanora-preview-token-v2", token);
