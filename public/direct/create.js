@@ -1,6 +1,7 @@
 "use strict";
 
 import { makeGiftCard } from "./gift-card.js";
+import { templatePrices } from "../../templates/shared/pricing.mjs";
 
 const form = document.getElementById("create-form");
 const errorNode = document.getElementById("form-error");
@@ -30,7 +31,7 @@ const nicheSelect = document.createElement("select");
 nicheSelect.name = "niche";
 nicheSelectLabel.append(nicheSelect);
 const nicheChoices = [
-  ["gift", "Wish"], ["wedding", "Invitation"]
+  ["gift", "Wish"], ["love", "Love"], ["wedding", "Invitation"]
 ];
 for (const [value, label] of nicheChoices) {
   const option = document.createElement("option");
@@ -39,7 +40,7 @@ for (const [value, label] of nicheChoices) {
 }
 fieldShell.prepend(nicheSelectLabel);
 const params = new URLSearchParams(location.search);
-const templateCodes = new Map([["u", "gift"], ["w", "wedding"]]);
+const templateCodes = new Map([["u", "gift"], ["l", "love"], ["w", "wedding"]]);
 const templateCode = params.get("t");
 const fixedNiche = templateCodes.get(templateCode);
 document.getElementById("template-chooser").hidden = Boolean(fixedNiche);
@@ -58,7 +59,7 @@ function validNiche(value) {
 }
 function isRemovedTemplate(gift) {
   return gift?.b === 1 ||
-    (gift?.template && !["gift", "wedding"].includes(gift.template)) ||
+    (gift?.template && !["gift", "love", "wedding"].includes(gift.template)) ||
     (gift?.niche && !validNiche(gift.niche));
 }
 nicheSelect.value = fixedNiche || "gift";
@@ -88,11 +89,10 @@ let giftCardObjectUrl;
 let giftCardRevision = 0;
 const delayedPaymentMessage = "Payment confirmation is taking a little longer. Please try again shortly, or contact us if you were charged.";
 let giftUnlocked = false;
-let price = 19;
+let price = templatePrices.gift;
 let savingForm = false;
-const priceFor = { gift: 19, wedding: 19 };
 function templateFor(niche) {
-  return niche === "wedding" ? "wedding" : "gift";
+  return niche;
 }
 function templateTypeFor(niche) {
   return niche;
@@ -125,21 +125,24 @@ function makeInput(name, labelText, { max = 80, type = "text", required = false,
 }
 function updateNiche() {
   const niche = nicheSelect.value;
+  const hasNames = niche !== "gift";
   specialFields.replaceChildren();
-  wishLabel.hidden = niche === "wedding";
-  form.elements.wish.disabled = niche === "wedding";
-  weddingNamesFields.hidden = niche !== "wedding";
+  wishLabel.hidden = hasNames;
+  form.elements.wish.disabled = hasNames;
+  weddingNamesFields.hidden = !hasNames;
   weddingNamesFields.querySelectorAll("input").forEach((input) => {
-    input.disabled = niche !== "wedding";
-    input.required = niche === "wedding";
+    input.disabled = !hasNames;
+    input.required = hasNames;
   });
-  form.elements.wish.required = true;
+  weddingNamesFields.querySelector('[name="partner2"]').closest("label").querySelector(".person-label").lastChild.textContent = niche === "love" ? "First name" : "Groom's name";
+  weddingNamesFields.querySelector('[name="partner1"]').closest("label").querySelector(".person-label").lastChild.textContent = niche === "love" ? "Second name" : "Bride's name";
+  form.elements.wish.required = !hasNames;
   form.elements.letter.required = false;
   form.elements.letter.maxLength = 500;
   dateFields.hidden = false;
-  form.elements.date.required = niche === "wedding";
-  dateFields.querySelector(".hint").hidden = niche === "wedding";
-  letterChoice.hidden = letterHint.hidden = niche !== "gift";
+  form.elements.date.required = hasNames;
+  dateFields.querySelector(".hint").hidden = hasNames;
+  letterChoice.hidden = letterHint.hidden = niche === "wedding";
   updateLetterChoice();
   if (niche === "gift") {
     document.querySelector(".form-card .eyebrow").textContent = "A WISH, MADE PERSONAL";
@@ -148,6 +151,11 @@ function updateNiche() {
     form.elements.wish.placeholder = "e.g. Happy Anniversary Ram & Satya, Happy Birthday Priya";
     originalDateLegend.textContent = "Your special date (optional)";
     form.elements.date.setAttribute("aria-label", "Your special date (optional)");
+  } else if (niche === "love") {
+    document.querySelector(".form-card .eyebrow").textContent = "A LOVE STORY, MADE PERSONAL";
+    document.querySelector("#checkout .eyebrow").textContent = "YOUR LOVE GIFT IS READY";
+    originalDateLegend.textContent = "Relationship date";
+    form.elements.date.setAttribute("aria-label", "Relationship date");
   } else if (niche === "wedding") {
     document.querySelector(".form-card .eyebrow").textContent = "A DAY TO REMEMBER, MADE FOR YOU";
     document.querySelector("#checkout .eyebrow").textContent = "YOUR INVITATION IS READY";
@@ -166,7 +174,7 @@ function updateNiche() {
     form.elements.date.setAttribute("aria-label", "Wedding date");
     letterChoice.hidden = letterHint.hidden = letterEditor.hidden = true;
   }
-  price = priceFor[niche];
+  price = templatePrices[niche];
   purchase.textContent = `Pay ₹${price} & unlock ${niche === "wedding" ? "page" : "gift"}`;
   const priceCopy = [...form.querySelectorAll(":scope > p.hint")].find((item) => item.textContent.includes("Preview for free"));
   if (priceCopy?.firstChild?.nodeType === Node.TEXT_NODE) {
@@ -254,6 +262,16 @@ function details() {
       wish: values.wish.trim(), date, letter: values.letter?.trim() || "", occasion: "couple"
     };
   }
+  if (niche === "love") {
+    if (!values.partner1?.trim() || !values.partner2?.trim() || !date) {
+      throw new Error("Please enter both names and your relationship date.");
+    }
+    return {
+      v: 2, niche, template: "love", partner1: values.partner1.trim(), partner2: values.partner2.trim(),
+      wish: `${values.partner2.trim()} & ${values.partner1.trim()}`, date,
+      letter: values.letter?.trim() || "", occasion: "anniversary"
+    };
+  }
   if (niche === "wedding") {
     const hour = Number(values.eventHour);
     const minute = Number(values.eventMinute);
@@ -270,7 +288,7 @@ function details() {
       letter: values.message?.trim() || "", occasion: "wedding"
     };
   }
-  throw new Error("Please choose Wish or Invitation.");
+  throw new Error("Please choose Wish, Love or Invitation.");
 }
 function collectFormState() {
   return { niche: nicheSelect.value, values: Object.fromEntries(new FormData(form)) };
@@ -410,7 +428,7 @@ async function showResult(url, { paymentId = "", order = null, restore = false }
   giftCardObjectUrl = undefined;
   document.getElementById("download-gift-card").hidden = true;
   document.getElementById("gift-card-preview").hidden = true;
-  const niche = gift.template === "wedding" ? "wedding" : "gift";
+  const niche = gift.template;
   const isWish = niche === "gift";
   document.getElementById("gift-card-result").hidden = false;
   document.getElementById("result").setAttribute("aria-label", niche === "wedding"
@@ -437,6 +455,13 @@ async function renderGiftCard(url, gift, revision) {
   const { canvas, blob } = await makeGiftCard(url, gift, window.ScanoraQRCode);
   if (revision !== giftCardRevision) return;
   const preview = document.getElementById("gift-card-preview");
+  const isWedding = gift.template === "wedding";
+  document.getElementById("gift-card-result").classList.toggle("wedding-qr-result", isWedding);
+  preview.setAttribute("aria-label", isWedding
+    ? "Your wedding invitation QR code" : "Your personalised gift card with a QR code to open the surprise");
+  download.download = isWedding ? "scanora-wedding-qr.png" : "scanora-gift.png";
+  download.setAttribute("aria-label", isWedding ? "Download wedding QR code" : "Download gift card");
+  download.title = isWedding ? "Download wedding QR code" : "Download gift card";
   preview.width = canvas.width;
   preview.height = canvas.height;
   preview.getContext("2d").drawImage(canvas, 0, 0);
@@ -651,7 +676,7 @@ async function restoreUnlocked() {
       return false;
     }
     const gift = await window.ScanoraGiftCodec.decode(token);
-    if (!["gift", "wedding"].includes(gift.template)) {
+    if (!["gift", "love", "wedding"].includes(gift.template)) {
       console.warn("An unlocked link for a removed template was ignored.");
       return false;
     }
@@ -671,7 +696,7 @@ async function restorePendingPayment() {
     if (!value || typeof value.orderId !== "string" || typeof value.giftToken !== "string") {
       throw new Error("Saved payment recovery information is invalid.");
     }
-    if (!["gift", "wedding"].includes(value.template)) {
+    if (!["gift", "love", "wedding"].includes(value.template)) {
       console.warn("A saved checkout for a removed template was ignored.");
       clearRecovery();
       return;
@@ -690,7 +715,7 @@ async function collectPreviewTokenFromSession() {
   if (!token) return undefined;
   if (!token.startsWith("b1.")) {
     const gift = await window.ScanoraGiftCodec.decode(token);
-    if (["gift", "wedding"].includes(gift.template)) return gift;
+    if (["gift", "love", "wedding"].includes(gift.template)) return gift;
   }
   console.warn("A preview for a removed template was ignored.");
   removeStored(previewTokenKey, ["sessionStorage"]);
@@ -767,7 +792,6 @@ purchase.addEventListener("click", async () => {
   const consent = document.getElementById("policy-accept");
   if (!consent.checked) {
     errorNode.textContent = "Please accept the Terms & Conditions and Refund Policy before paying.";
-    consent.reportValidity();
     return;
   }
   persistForm();

@@ -1,4 +1,5 @@
-"use strict";
+import { createOpeningConfetti } from "./opening-confetti.js";
+import { templatePrices } from "../../templates/shared/pricing.mjs";
 
 const el = (id) => document.getElementById(id);
 const previewTokenKey = "scanora-preview-token-v2";
@@ -8,6 +9,7 @@ let interval;
 let activePreviewGift;
 let originalPreviewAction;
 const defaultLetter = "Life is made brighter by people like you, and today felt like the perfect moment to remind you how much you mean.\n\nThank you for the smiles, the memories, and the little moments that make life so much more special. They are worth holding close, today and for all the days to come.\n\nWherever life takes you, may you always find joy, kindness, and a reason to smile.";
+const loveLetter = "Every moment with you becomes a memory worth keeping.\n\nThank you for the love, laughter, and little moments we share. They make our story so special.\n\nHere's to all the memories still to come.";
 const weddingLetter = "With the blessings of our families and the love of those closest to us, we are beginning a beautiful new chapter together.\n\nYour presence would make this day even more meaningful. Please join us as we celebrate our wedding, share joyful moments, and make memories to cherish for years to come.\n\nWe look forward to celebrating with you and your family.";
 function appendAction(parent, label, href, download = "") {
   const link = document.createElement("a");
@@ -140,14 +142,7 @@ async function refreshPreviewRecovery() {
 }
 function showWedding(gift) {
   document.body.classList.add("wedding-gift");
-  document.querySelector(".mini-star").hidden = true;
-  el("keepsake-wish").hidden = true;
-  el("names").hidden = true;
-  el("wedding-hero").hidden = false;
-  el("wedding-bride").textContent = gift.partner1;
-  el("wedding-groom").textContent = gift.partner2;
-  el("wedding-title").setAttribute("aria-label", `${gift.partner2} weds ${gift.partner1}`);
-  el("keepsake").setAttribute("aria-labelledby", "wedding-title");
+  el("keepsake").setAttribute("aria-label", `Wedding of ${gift.partner2} and ${gift.partner1}`);
   document.querySelector(".heartbeat-panel").hidden = true;
   el("open-letter").setAttribute("aria-label", "Open your wedding note");
   el("open-letter").querySelector(".reveal-label").firstChild.textContent = "A note for our guests ";
@@ -172,39 +167,121 @@ function showWedding(gift) {
   appendAction(venue, "Open venue map", mapUrl);
   el("letter-heading").textContent = "With love, " + [gift.partner2, gift.partner1].join(" & ");
 }
-function revealCelebration(motion, hero) {
-  if (motion.matches || typeof hero.animate !== "function") return;
-  document.body.style.setProperty("--wish-art-delay", "5000ms");
-  document.body.classList.add("wish-opening", "wedding-opening");
-  const details = [...document.querySelectorAll(".timer-label, .timer, .details-grid, .letter-invitation")];
-  const bounds = hero.getBoundingClientRect();
-  const centerOffset = (window.innerHeight - bounds.height) / 2 - bounds.top;
-  const animations = [
-    hero.animate([
-      { transform: `translateY(${centerOffset}px)` },
-      { transform: "translateY(0)" }
-    ], { delay: 5000, duration: 1000, easing: "cubic-bezier(.22,.61,.36,1)", fill: "both" })
-  ];
-  details.forEach((element, index) => {
-    element.inert = true;
-    animations.push(element.animate([
-      { opacity: 0, transform: "translateY(14px)" },
-      { opacity: 1, transform: "translateY(0)" }
-    ], { delay: 5900 + index * 120, duration: 650, easing: "ease-out", fill: "both" }));
+function revealCelebration(motion, gift, initialLetter) {
+  const opening = el("video-opening");
+  const video = el("opening-video");
+  const surface = el("opening-surface");
+  const frame = el("opening-end-frame");
+  const title = el("video-opening-title");
+  const partner = el("opening-partner");
+  const fallback = el("opening-fallback");
+  const status = el("opening-status");
+  const playButton = el("opening-play");
+  const continueButton = el("opening-continue");
+  const keepsake = el("keepsake");
+  const wedding = gift.template === "wedding";
+  const romantic = wedding || gift.template === "love";
+  const name = romantic ? gift.partner2 : gift.wish;
+  title.textContent = name;
+  partner.textContent = romantic ? gift.partner1 : "";
+  partner.hidden = !romantic;
+  el("opening-tagline").textContent = romantic ? "Two hearts. One beautiful story." : "The world is brighter because of you.";
+  opening.classList.toggle("wedding-opening-video", romantic);
+  opening.classList.toggle("wish-opening-video", !romantic);
+  video.setAttribute("aria-label", romantic
+    ? "Two teddy bears share a rose" : "A teddy bear brings a heart");
+  const prefix = romantic ? "love" : "birthday";
+  video.poster = `/${prefix}-start.svg`;
+  frame.src = `/${prefix}-end.${romantic ? "png" : "jpg"}`;
+  frame.alt = romantic ? "The teddy bears together" : "The teddy bear holding a heart";
+  opening.hidden = initialLetter;
+  let finished = false;
+  let timeout;
+  let confetti;
+  let confettiTimer;
+  function finish(useStill = true) {
+    if (finished) return;
+    finished = true;
+    clearTimeout(timeout);
+    clearTimeout(confettiTimer);
+    video.pause();
+    if (useStill) frame.hidden = false;
+    const before = surface.getBoundingClientRect();
+    const focusWasInFallback = fallback.contains(document.activeElement);
+    opening.classList.remove("is-playing");
+    fallback.hidden = true;
+    keepsake.inert = false;
+    const after = surface.getBoundingClientRect();
+    if (!motion.matches && before.width && after.width && typeof surface.animate === "function") {
+      surface.animate([
+        { transform: `translate(${before.left - after.left}px, ${before.top - after.top}px) scale(${before.width / after.width})` },
+        { transform: "translate(0, 0) scale(1)" }
+      ], { duration: 850, easing: "cubic-bezier(.22,.61,.36,1)" });
+    }
+    if (confetti) {
+      confetti.drizzle(false);
+      if (motion.matches) confetti.stop();
+      window.removeEventListener("resize", confetti.resize);
+    }
+    motion.removeEventListener("change", onMotionChange);
+    if (focusWasInFallback) {
+      keepsake.focus({ preventScroll: true });
+    }
+  }
+  function showFallback(message, canPlay) {
+    if (finished) return;
+    clearTimeout(timeout);
+    status.textContent = message;
+    fallback.hidden = false;
+    playButton.hidden = !canPlay;
+  }
+  function onMotionChange() {
+    if (motion.matches) finish();
+  }
+  function waitForPlayback() {
+    if (finished) return;
+    clearTimeout(timeout);
+    timeout = setTimeout(() => showFallback("The animation is taking longer to load. Continue to your page or try playing it.", true), 10000);
+  }
+  async function play() {
+    if (finished) return;
+    fallback.hidden = true;
+    playButton.hidden = true;
+    waitForPlayback();
+    try {
+      await video.play();
+    } catch (error) {
+      if (finished) return;
+      console.warn("Could not play the opening video:", error);
+      showFallback("The animation couldn't play. Continue to your page or try again.", true);
+    }
+  }
+  video.addEventListener("playing", () => { clearTimeout(timeout); fallback.hidden = true; });
+  video.addEventListener("waiting", waitForPlayback);
+  video.addEventListener("ended", () => finish(false));
+  video.addEventListener("error", () => {
+    console.error("Could not load the opening video:", video.error);
+    showFallback("The animation couldn't load. Your page is still available.", false);
   });
-  const finishForReducedMotion = () => {
-    if (motion.matches) animations.forEach((animation) => animation.finish());
-  };
-  motion.addEventListener("change", finishForReducedMotion);
-  Promise.all(animations.map((animation) => animation.finished)).catch((error) => {
-    console.error("Could not complete the celebration opening animation:", error);
-  }).finally(() => {
-    motion.removeEventListener("change", finishForReducedMotion);
-    document.body.classList.remove("wish-opening", "wedding-opening");
-    document.body.style.removeProperty("--wish-art-delay");
-    details.forEach((element) => { element.inert = false; });
-    animations.forEach((animation) => animation.cancel());
-  });
+  playButton.addEventListener("click", play);
+  continueButton.addEventListener("click", () => finish());
+  motion.addEventListener("change", onMotionChange);
+  if (motion.matches || initialLetter) {
+    finish();
+    return finish;
+  }
+  opening.classList.add("is-playing");
+  keepsake.inert = true;
+  video.src = `/${prefix}-opening.mp4`;
+  if (!romantic) {
+    confetti = createOpeningConfetti(el("opening-confetti"));
+    window.addEventListener("resize", confetti.resize);
+    confettiTimer = setTimeout(() => {
+      if (!finished) { confetti.celebrate(); confetti.drizzle(true); }
+    }, 1400);
+  }
+  play();
+  return finish;
 }
 function fitCompactText(element, minimumSize) {
   if (!element.getClientRects().length || !element.clientWidth) return;
@@ -212,7 +289,7 @@ function fitCompactText(element, minimumSize) {
   element.style.whiteSpace = "nowrap";
   const preferredSize = parseFloat(getComputedStyle(element).fontSize);
   const availableWidth = Math.max(1, element.clientWidth - 2);
-  if (element.scrollWidth > availableWidth) {
+  if (element.scrollWidth > element.clientWidth) {
     element.style.fontSize = `${Math.max(minimumSize, Math.floor(preferredSize * availableWidth / element.scrollWidth))}px`;
   }
   // Only wrap exceptionally long text when further shrinking would hurt readability.
@@ -236,27 +313,33 @@ function fitLetterHeading() {
   }
 }
 async function display(gift, preview) {
-  if (!["gift", "wedding"].includes(gift?.template)) {
-    throw new Error("This template is no longer available. Please choose Wish or Invitation.");
+  if (!["gift", "love", "wedding"].includes(gift?.template)) {
+    throw new Error("This template is no longer available. Please choose Wish, Love or Invitation.");
   }
   const calendar = window.GiftCalendar;
   const timezone = "Asia/Kolkata";
   const isWedding = gift.template === "wedding";
-  const hasDate = isWedding || Boolean(gift.date);
-  document.body.classList.toggle("universal-wish", !isWedding);
+  const isLove = gift.template === "love";
+  if (isLove && (!gift.partner1?.trim() || !gift.partner2?.trim() || !gift.date)) {
+    throw new Error("This love gift is missing its names or relationship date.");
+  }
+  const hasDate = isWedding || isLove || Boolean(gift.date);
+  document.body.classList.toggle("universal-wish", !isWedding && !isLove);
+  document.body.classList.toggle("love-gift", isLove);
   const start = hasDate ? calendar.startTimestamp(gift.date, isWedding ? gift.time : null, timezone) : null;
   document.querySelectorAll(".timer-label, .timer, .details-grid").forEach((element) => { element.hidden = !hasDate; });
-  el("keepsake-wish").textContent = gift.wish;
-  const displayName = gift.name || gift.names?.join(" & ") ||
-    (isWedding
-      ? `${gift.partner1} & ${gift.partner2}` : [gift.recipient, gift.sender].filter(Boolean).join(" & "));
+  const displayName = (isWedding || isLove ? `${gift.partner2} & ${gift.partner1}` : "") ||
+    gift.name || gift.names?.join(" & ") || [gift.recipient, gift.sender].filter(Boolean).join(" & ");
   if (displayName) {
     el("names").textContent = displayName;
     el("names").hidden = false;
+    el("wish-hero").hidden = false;
   }
-  el("letter-text").textContent = gift.letter || (isWedding ? weddingLetter : defaultLetter);
+  el("letter-text").textContent = gift.letter || (isWedding ? weddingLetter : isLove ? loveLetter : defaultLetter);
+  if (isLove) el("keepsake").setAttribute("aria-label", "Your love story");
   if (isWedding) showWedding(gift);
   el("heartbeats").title = "Estimated at 72 beats per minute for one heart. Not a medical measurement.";
+  (originalPreviewAction || el("preview-unlock")).querySelector("strong").textContent = `Pay ₹${templatePrices[gift.template]} & unlock`;
   el("preview-banner").hidden = !preview;
   document.body.classList.toggle("gift-preview", preview);
   function tick() {
@@ -279,15 +362,23 @@ async function display(gift, preview) {
       el("remaining").textContent = future ? `Ceremony at ${time}` : `The celebration began at ${time}`;
       return;
     }
-    el("timer-label").textContent = future ? "Counting down to a day worth remembering..." : "Every moment since a day to remember...";
-    if (!isWedding) {
+    el("timer-label").textContent = isLove
+      ? (future ? "Counting down to your beginning..." : "Together since")
+      : (future ? "Counting down to a day worth remembering..." : "Every moment since a day to remember...");
+    el("heartbeats").textContent = new Intl.NumberFormat("en-IN").format(calendar.heartbeatCount(start, now, 1, 72));
+    if (isLove) {
+      el("heartbeat-label").textContent = future ? "HEARTBEATS TO COME" : "HEARTBEATS SHARED";
+      el("heartbeat-word").hidden = true;
+      el("heartbeat-context").textContent = future ? "Your story is about to begin." : " together.";
+    } else {
       el("heartbeat-label").textContent = future ? "HEARTBEATS TO COME" : "IT'S BEEN ABOUT";
-      el("heartbeats").textContent = new Intl.NumberFormat("en-IN").format(calendar.heartbeatCount(start, now, 1, 72));
       el("heartbeat-word").hidden = future;
       el("heartbeat-context").textContent = future ? "A day worth remembering is on its way." : " since a day worth remembering.";
     }
     const next = calendar.anniversary(start, now, timezone);
-    el("next-label").textContent = future ? "A DAY TO LOOK FORWARD TO" : next.today ? "A DAY WORTH CELEBRATING" : "UNTIL THIS DAY RETURNS";
+    el("next-label").textContent = isLove
+      ? (future ? "OUR SPECIAL DAY" : "NEXT ANNIVERSARY")
+      : (future ? "A DAY TO LOOK FORWARD TO" : next.today ? "A DAY WORTH CELEBRATING" : "UNTIL THIS DAY RETURNS");
     el("next-date").textContent = new Intl.DateTimeFormat("en-IN", { timeZone: timezone, day: "numeric", month: "long", year: "numeric" }).format(next.today ? now : next.date);
     const remaining = calendar.duration(now, next.date, timezone);
     const months = remaining.years * 12 + remaining.months;
@@ -299,16 +390,15 @@ async function display(gift, preview) {
     tick();
     interval = setInterval(tick, 1000);
   }
-  el("keepsake-wish").tabIndex = -1;
+  el("keepsake").tabIndex = -1;
   el("letter-heading").tabIndex = -1;
   el("keepsake").hidden = false;
   const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
-  try { await document.fonts.load('400 64px "Great Vibes"', isWedding ? `${gift.partner1} ${gift.partner2}` : gift.wish); }
+  try { await document.fonts.load('400 64px "Great Vibes"', isWedding || isLove ? `${gift.partner1} ${gift.partner2}` : gift.wish); }
   catch (error) { console.warn("Could not load the calligraphy font; using the fallback font:", error); }
   await document.fonts.ready;
   el("gift").hidden = false;
   const fitText = () => {
-    document.querySelectorAll(".wedding-name").forEach((name) => fitCompactText(name, 18));
     fitLetterHeading();
     document.querySelectorAll(".timer strong").forEach((value) => fitCompactText(value, 12));
   };
@@ -324,7 +414,7 @@ async function display(gift, preview) {
   });
   textResize.observe(el("gift"));
   textResize.observe(document.querySelector(".letter-header"));
-  if (isWedding) textResize.observe(el("wedding-title"));
+  window.addEventListener("resize", fitText);
   fitText();
   const button = el("open-letter");
   const bird = button.querySelector(".messenger-bird");
@@ -342,6 +432,7 @@ async function display(gift, preview) {
   function setScreen(letter) {
     document.body.classList.remove("wish-opening");
     el("keepsake").hidden = letter;
+    el("video-opening").hidden = letter;
     letterScreen.hidden = !letter;
     document.body.classList.toggle("letter-open", letter);
     fitText();
@@ -356,10 +447,9 @@ async function display(gift, preview) {
   const initialLetter = history.state?.scanoraScreen === "letter";
   history.replaceState({ ...history.state, scanoraScreen: initialLetter ? "letter" : "keepsake" }, "");
   showStaticScreen(initialLetter, false);
-  if (!initialLetter) {
-    revealCelebration(motion, el(isWedding ? "wedding-hero" : "wish-hero"));
-  }
+  const finishOpening = revealCelebration(motion, gift, initialLetter);
   window.addEventListener("popstate", (event) => {
+    finishOpening();
     if (cancelOpening) cancelOpening();
     showStaticScreen(event.state?.scanoraScreen === "letter");
   });
@@ -457,7 +547,7 @@ async function display(gift, preview) {
       if (!cancelled) showStaticScreen(true);
     }
   });
-  window.addEventListener("pagehide", () => clearInterval(interval));
+  window.addEventListener("pagehide", () => { finishOpening(); clearInterval(interval); });
   window.addEventListener("pageshow", (event) => {
     if (event.persisted && hasDate) { tick(); interval = setInterval(tick, 1000); }
   });
@@ -467,7 +557,7 @@ async function start() {
   let gift;
   if (preview) {
     const templateCode = new URLSearchParams(location.search).get("t");
-    if (["u", "w"].includes(templateCode)) {
+    if (["u", "l", "w"].includes(templateCode)) {
       el("preview-unlock").href = `/?t=${templateCode}#purchase`;
     }
     const data = window.sessionStorage.getItem(previewStorageKey);

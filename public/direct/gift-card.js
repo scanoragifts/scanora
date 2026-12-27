@@ -108,6 +108,26 @@ function qrFor(url, qrCode) {
 
 export async function makeGiftCard(url, gift, qrCode) {
   const qr = qrFor(url, qrCode);
+  if (gift.template === "wedding") {
+    const moduleSize = Math.floor(2400 / (qr.modules.size + 8));
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = moduleSize * (qr.modules.size + 8);
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("This browser could not create the wedding QR code.");
+    context.fillStyle = "#fff";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.fillStyle = "#000";
+    for (let row = 0; row < qr.modules.size; row++) {
+      for (let column = 0; column < qr.modules.size; column++) {
+        if (qr.modules.get(row, column)) {
+          context.fillRect((column + 4) * moduleSize, (row + 4) * moduleSize, moduleSize, moduleSize);
+        }
+      }
+    }
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+    if (!blob) throw new Error("This browser could not save the wedding QR code.");
+    return { canvas, blob };
+  }
   const dense = qr.modules.size > 105;
   const height = dense ? 2700 : 2300;
   const blossoms = new Image();
@@ -124,27 +144,33 @@ export async function makeGiftCard(url, gift, qrCode) {
   if (!context) throw new Error("This browser could not create the gift image.");
 
   const background = context.createLinearGradient(0, 0, 1600, height);
-  background.addColorStop(0, "#f2dedc");
-  background.addColorStop(0.5, "#f9eeea");
-  background.addColorStop(1, "#e5c4c6");
+  background.addColorStop(0, "#733e50");
+  background.addColorStop(0.5, "#a26a78");
+  background.addColorStop(1, "#663445");
   context.fillStyle = background;
   context.fillRect(0, 0, 1600, height);
+  context.save();
+  context.shadowColor = "#3e162b55";
+  context.shadowBlur = 60;
+  context.shadowOffsetY = 18;
   context.fillStyle = "#fffaf4";
-  roundRect(context, 76, 76, 1448, height - 152, [680, 680, 48, 48]);
+  roundRect(context, 64, 64, 1472, height - 128, [620, 620, 24, 24]);
   context.fill();
+  context.restore();
   context.strokeStyle = "#c29a72";
-  context.lineWidth = 2;
-  roundRect(context, 105, 105, 1390, height - 210, [656, 656, 32, 32]);
+  context.lineWidth = 3;
+  roundRect(context, 94, 94, 1412, height - 188, [594, 594, 10, 10]);
   context.stroke();
   context.strokeStyle = "#e2c8b0";
-  roundRect(context, 120, 120, 1360, height - 240, [642, 642, 24, 24]);
+  context.lineWidth = 1.5;
+  roundRect(context, 108, 108, 1384, height - 216, [580, 580, 8, 8]);
   context.stroke();
   context.save();
-  context.globalAlpha = 0.9;
-  context.drawImage(blossoms, -75, -45, 600, 600);
+  context.globalAlpha = 0.8;
+  context.drawImage(blossoms, 0, 5, 550, 550);
   context.translate(1600, height);
   context.rotate(Math.PI);
-  context.drawImage(blossoms, -50, -20, 520, 520);
+  context.drawImage(blossoms, 0, 5, 500, 500);
   context.restore();
 
   const glow = context.createRadialGradient(800, 650, 50, 800, 650, 650);
@@ -154,9 +180,14 @@ export async function makeGiftCard(url, gift, qrCode) {
   context.fillRect(160, 200, 1280, 850);
   context.textAlign = "center";
   context.textBaseline = "middle";
+  context.fillStyle = "#a57964";
+  context.font = '600 28px "Cormorant Garamond", Georgia, serif';
+  context.letterSpacing = "7px";
+  context.fillText(gift.template === "love" ? "A STORY WORTH CELEBRATING" : "A MOMENT MADE FOR YOU", 800, 205);
+  context.letterSpacing = "0px";
   context.fillStyle = "#9c5267";
   context.font = '400 154px "Great Vibes", cursive';
-  context.fillText(gift.template === "wedding" ? "You're invited" : "For you, with love", 800, 300);
+  context.fillText(gift.template === "love" ? "A love like ours" : "For you, with love", 800, 320);
   context.fillStyle = "#612b40";
   drawWish(context, gift.wish || "A little surprise for you");
   context.strokeStyle = "#c29a72";
@@ -193,7 +224,7 @@ export async function makeGiftCard(url, gift, qrCode) {
   drawQr(context, qr, left, top, moduleSize);
   context.fillStyle = "#773b50";
   context.font = '400 112px "Great Vibes", cursive';
-  context.fillText(gift.template === "wedding" ? "Come share our joy" : "A little closer to my heart",
+  context.fillText(gift.template === "love" ? "Our story continues" : "A little closer to my heart",
     800, top + qrSize + 150);
   const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
   if (!blob) throw new Error("This browser could not save the gift image.");

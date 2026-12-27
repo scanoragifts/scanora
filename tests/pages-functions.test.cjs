@@ -284,7 +284,7 @@ test("Cashfree creates a fixed-price UPI order without exposing credentials", as
     assert.match(options.headers["x-idempotency-key"], /^[a-f0-9-]{36}$/);
     sent = JSON.parse(options.body);
     return new Response(JSON.stringify({
-      order_id: sent.order_id, order_amount: 19, order_currency: "INR",
+      order_id: sent.order_id, order_amount: sent.order_amount, order_currency: "INR",
       order_status: "ACTIVE", payment_session_id: "session_test"
     }));
   };
@@ -293,23 +293,30 @@ test("Cashfree creates a fixed-price UPI order without exposing credentials", as
       request: request({ templateType: "gift", ref: "SHOP101" }), env
     });
     assert.equal(response.status, 201);
-    assert.equal(sent.order_amount, 19);
+    assert.equal(sent.order_amount, 49);
     assert.equal(sent.order_meta.payment_methods, "upi");
     assert.equal(sent.customer_details.customer_phone, "9999999999");
     assert.deepEqual(sent.order_tags, { template: "gift", shop_ref: "SHOP101" });
     assert.equal(sent.order_meta.return_url, `https://scanora.test/?t=u&order_id=${sent.order_id}#purchase`);
     assert.deepEqual(await response.json(), {
-      order_id: sent.order_id, payment_session_id: "session_test", mode: "sandbox", amount: 19
+      order_id: sent.order_id, payment_session_id: "session_test", mode: "sandbox", amount: 49
     });
     assert.equal((await onRequestPost({
       request: request({ templateType: "wedding", ref: "direct", phone: "9876543210" }), env
     })).status, 201);
+    assert.equal(sent.order_amount, 99);
     assert.equal(sent.customer_details.customer_phone, "9999999999");
+    assert.equal((await onRequestPost({
+      request: request({ templateType: "love", ref: "direct" }), env
+    })).status, 201);
+    assert.equal(sent.order_amount, 49);
+    assert.deepEqual(sent.order_tags, { template: "love", shop_ref: "direct" });
+    assert.equal(sent.order_meta.return_url, `https://scanora.test/?t=l&order_id=${sent.order_id}#purchase`);
     assert.equal((await onRequestPost({
       request: request({ templateType: "gift", ref: "direct" }),
       env: { ...env, CASHFREE_ENV: "invalid" }
     })).status, 503);
-    assert.equal(calls, 2, "invalid payment configuration must not create an order");
+    assert.equal(calls, 3, "invalid payment configuration must not create an order");
   } finally { globalThis.fetch = previousFetch; }
 });
 
@@ -318,7 +325,7 @@ test("Cashfree checks order, captured UPI payment and refunds before delivery", 
   const previousFetch = globalThis.fetch;
   const env = { CASHFREE_CLIENT_ID: "id", CASHFREE_CLIENT_SECRET: "secret", CASHFREE_ENV: "production" };
   const id = `sc_${"a".repeat(32)}`;
-  async function check({ order = {}, payments, refunds = [], status = 200 } = {}) {
+  async function check({ template = "gift", order = {}, payments, refunds = [], status = 200 } = {}) {
     globalThis.fetch = async (url, options) => {
       assert.ok(url.startsWith("https://api.cashfree.com/pg/orders/"));
       assert.equal(options.headers["x-api-version"], "2025-01-01");
@@ -327,18 +334,21 @@ test("Cashfree checks order, captured UPI payment and refunds before delivery", 
         is_captured: true, payment_group: "upi", payment_amount: 1, payment_currency: "INR"
       }] : url.endsWith("/refunds") ? refunds : {
         order_id: id, order_amount: 1, order_currency: "INR", order_status: "PAID",
-        order_tags: { template: "gift" }, ...order
+        order_tags: { template }, ...order
       };
       return new Response(JSON.stringify(value), { status });
     };
-    return onRequestPost({ request: request({ order_id: id, template_type: "gift" }), env });
+    return onRequestPost({ request: request({ order_id: id, template_type: template }), env });
   }
   try {
     const paid = await check();
     assert.equal(paid.status, 200);
     assert.deepEqual(await paid.json(), { state: "paid", order_id: id });
-    for (const amount of [19, 49]) {
+    assert.deepEqual(await (await check({ template: "love" })).json(), { state: "paid", order_id: id });
+    assert.equal((await check({ template: "love", order: { order_tags: { template: "gift" } } })).status, 502);
+    for (const [template, amount] of [["gift", 19], ["gift", 49], ["love", 49], ["wedding", 19], ["wedding", 49], ["wedding", 99]]) {
       const oldPaid = await check({
+        template,
         order: { order_amount: amount },
         payments: [{ order_id: id, order_amount: amount, order_currency: "INR", payment_status: "SUCCESS",
           is_captured: true, payment_group: "upi", payment_amount: amount, payment_currency: "INR" }]
@@ -347,6 +357,7 @@ test("Cashfree checks order, captured UPI payment and refunds before delivery", 
     }
     for (const overrides of [
       { order: { order_amount: 48 } },
+      { order: { order_amount: 99 } },
       { order: { order_tags: { template: "wedding" } } },
       { order: { order_id: "other" } },
       { order: { order_status: "unknown" } },

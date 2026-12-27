@@ -17,10 +17,40 @@
 <body class="gift-body">
   <aside id="preview-banner" class="preview-banner" aria-label="Preview actions" hidden>
     <div class="preview-actions">
-      <a id="preview-unlock" class="preview-unlock" href="/#purchase"><strong>Pay ₹19 &amp; unlock</strong><span aria-hidden="true">↗</span></a>
+      <a id="preview-unlock" class="preview-unlock" href="/#purchase"><strong>Pay &amp; unlock</strong><span aria-hidden="true">↗</span></a>
     </div>
   </aside>
   <main class="gift-shell" id="gift" hidden>
+    <section id="video-opening" class="video-opening" aria-label="Your personalized opening" hidden>
+      <canvas id="opening-confetti" class="opening-confetti" aria-hidden="true"></canvas>
+      <div class="opening-video-position">
+        <div id="opening-surface" class="opening-surface">
+          <video id="opening-video" muted playsinline preload="none"></video>
+          <img id="opening-end-frame" alt="" hidden>
+        </div>
+      </div>
+      <div id="opening-copy" class="opening-copy">
+        <div class="opening-names">
+          <h1 id="video-opening-title" class="video-opening-title"></h1>
+          <svg class="opening-connection" viewBox="0 0 240 56" aria-hidden="true">
+            <path class="opening-heart" d="M96 24C96 8 113 7 120 19C127 7 144 8 144 24C144 36 120 49 120 49S96 36 96 24Z"/>
+            <path class="opening-line" d="M4 28H96C96 8 113 7 120 19C127 7 144 8 144 24C144 36 120 49 120 49S96 36 96 24M144 28H236"/>
+          </svg>
+          <p id="opening-partner" class="video-opening-title" hidden></p>
+        </div>
+        <p id="opening-tagline" class="opening-tagline"></p>
+      </div>
+      <div class="opening-decoration" aria-hidden="true">
+        <span>♥</span><span>✦</span><span>♥</span><span>✦</span><span>♥</span><span>✦</span>
+      </div>
+      <div class="opening-fallback" id="opening-fallback" hidden>
+        <p id="opening-status" role="status"></p>
+        <div class="opening-actions">
+          <button id="opening-play" type="button" hidden>Play animation</button>
+          <button id="opening-continue" type="button">Continue to your page</button>
+        </div>
+      </div>
+    </section>
     <div class="wish-bloom-scene" aria-hidden="true">
       <div class="wish-bloom-cluster wish-bloom-tl"><img src="/assets/wish-blossoms.svg" width="320" height="320" alt=""></div>
       <div class="wish-bloom-cluster wish-bloom-tr"><img src="/assets/wish-blossoms.svg" width="320" height="320" alt=""></div>
@@ -38,46 +68,9 @@
       <img class="paper-art paper-star-small" src="/assets/paper-star.svg" width="100" height="96" alt="">
       <img class="paper-art paper-heart-small" src="/assets/paper-heart.svg" width="80" height="82" alt="">
     </div>
-    <section id="keepsake" class="keepsake" hidden aria-labelledby="keepsake-wish">
-      <div class="wedding-hero" id="wedding-hero" hidden>
-        <p class="wedding-kicker">WE ARE GETTING MARRIED</p>
-        <h1 id="wedding-title">
-          <span id="wedding-groom" class="wedding-name"></span>
-          <svg class="wedding-weds" viewBox="0 0 360 70" role="img" aria-label="weds">
-            <defs>
-              <linearGradient id="wedding-line-gradient" gradientUnits="userSpaceOnUse" x1="5" x2="355" y1="35" y2="35">
-                <stop offset="0" stop-color="#aa6e70" stop-opacity="0"/>
-                <stop offset=".18" stop-color="#aa6e70"/>
-                <stop offset=".82" stop-color="#aa6e70"/>
-                <stop offset="1" stop-color="#aa6e70" stop-opacity="0"/>
-              </linearGradient>
-              <clipPath id="wedding-word-clip"><rect class="wedding-word-reveal" x="113" y="0" width="134" height="70"/></clipPath>
-            </defs>
-            <path class="wedding-line-start" pathLength="100" d="M5 35 H110" style="--draw-delay:.15s;--draw-duration:.5s"/>
-            <text class="wedding-word" x="180" y="41" text-anchor="middle" clip-path="url(#wedding-word-clip)">WEDS</text>
-            <path class="wedding-heart-fill" d="M276 32 C276 25 284 23 288 30 C295 38 284 46 276 53 C268 46 257 38 264 30 C268 23 276 25 276 32 Z"/>
-            <path class="wedding-line-end" pathLength="100" d="M246 35 H260 C261 33 263 31 264 30 C268 23 276 25 276 32 C276 25 284 23 288 30 C295 38 284 46 276 53 C268 46 257 38 264 30 M289 35 H355" style="--draw-delay:3.3s;--draw-duration:1s"/>
-          </svg>
-          <span id="wedding-bride" class="wedding-name"></span>
-        </h1>
-      </div>
-      <div id="wish-hero">
-        <p class="mini-star">SOME MOMENTS STAY WITH US FOREVER</p>
-        <h1 id="keepsake-wish"></h1>
+    <section id="keepsake" class="keepsake" hidden aria-label="Your keepsake">
+      <div id="wish-hero" hidden>
         <p id="names" class="names" hidden></p>
-        <svg class="wish-divider" viewBox="0 0 360 70" aria-hidden="true">
-          <defs>
-            <linearGradient id="wish-line-gradient" gradientUnits="userSpaceOnUse" x1="5" x2="355" y1="35" y2="35">
-              <stop offset="0" stop-color="#aa6e70" stop-opacity="0"/>
-              <stop offset=".18" stop-color="#aa6e70"/>
-              <stop offset=".82" stop-color="#aa6e70"/>
-              <stop offset="1" stop-color="#aa6e70" stop-opacity="0"/>
-            </linearGradient>
-          </defs>
-          <path class="wish-line" pathLength="100" d="M5 35 H164" style="--draw-delay:.4s;--draw-duration:1.1s"/>
-          <path class="wish-heart-fill" d="M180 32 C180 25 188 23 192 30 C199 38 188 46 180 53 C172 46 161 38 168 30 C172 23 180 25 180 32 Z"/>
-          <path class="wish-line" pathLength="100" d="M164 35 C165 33 167 31 168 30 C172 23 180 25 180 32 C180 25 188 23 192 30 C199 38 188 46 180 53 C172 46 161 38 168 30 M193 35 H355" style="--draw-delay:1.5s;--draw-duration:1.8s"/>
-        </svg>
       </div>
       <p class="eyebrow timer-label" id="timer-label">Every moment since a day to remember...</p>
       <div class="panel timer" role="timer" aria-live="off"><div><strong id="years">0</strong><span>Years</span></div><div><strong id="months">0</strong><span>Months</span></div><div><strong id="days">0</strong><span>Days</span></div><div><strong id="hours">00</strong><span>Hours</span></div><div><strong id="minutes">00</strong><span>Minutes</span></div><div><strong id="seconds">00</strong><span>Seconds</span></div></div>
@@ -88,22 +81,22 @@
       <div class="letter-invitation">
         <button id="open-letter" class="letter-reveal" aria-label="Open your letter">
           <svg class="messenger-bird" viewBox="0 0 128 96" fill="none" aria-hidden="true">
-            <path d="m66 54 18-40 23 5-30 37Z" class="bird-wing-far" fill="#d4abb7" stroke="#b37c8e" stroke-linejoin="round"/>
-            <path d="m47 55-32-9 13 23 27-9Z" fill="#d9b7bf" stroke="#b37c8e" stroke-linejoin="round"/>
-            <path d="m29 64 32-19 25-12 16 8-13 12-29 13Z" fill="#fff9f0" stroke="#b37c8e" stroke-linejoin="round"/>
-            <path d="m59 65 7-15 22 3" stroke="#d4abb7"/>
+            <path d="m66 54 18-40 23 5-30 37Z" class="bird-wing-far" fill="#f3a5b8" stroke="#ce6481" stroke-linejoin="round"/>
+            <path d="m47 55-32-9 13 23 27-9Z" fill="#f7bdca" stroke="#ce6481" stroke-linejoin="round"/>
+            <path d="m29 64 32-19 25-12 16 8-13 12-29 13Z" fill="#fff2f5" stroke="#ce6481" stroke-linejoin="round"/>
+            <path d="m59 65 7-15 22 3" stroke="#ed91a4"/>
             <g class="bird-wing-near">
-              <path d="M66 54 43 8 19 24l31 35Z" fill="#f3dbe0" stroke="#b37c8e" stroke-linejoin="round"/>
-              <path d="M43 8 51 49l15 5Z" fill="#e4bcc9"/>
-              <path d="m19 24 32 25" stroke="#fff9f0" stroke-width="1.5"/>
+              <path d="M66 54 43 8 19 24l31 35Z" fill="#ffd7e1" stroke="#ce6481" stroke-linejoin="round"/>
+              <path d="M43 8 51 49l15 5Z" fill="#f6adbf"/>
+              <path d="m19 24 32 25" stroke="#fff5f8" stroke-width="1.5"/>
             </g>
-            <path d="m100 40 14 6-16 1Z" fill="#bd8f68"/>
+            <path d="m100 40 14 6-16 1Z" fill="#e77e98"/>
             <circle cx="92" cy="40" r="1.6" fill="#84384f"/>
-            <path d="m109 46-3 15" stroke="#b89170" stroke-linecap="round"/>
+            <path d="m109 46-3 15" stroke="#ce6481" stroke-linecap="round"/>
             <g transform="rotate(12 105 70)">
-              <rect x="91" y="61" width="28" height="19" rx="2" fill="#fff9f0" stroke="#b89170"/>
-              <path d="m92 63 13 9 13-9" stroke="#b89170" stroke-linejoin="round"/>
-              <path class="envelope-heart" d="M105 75s-5-3-3-5c1-1 3 0 3 1 0-1 2-2 3-1 2 2-3 5-3 5Z" fill="#a34a62"/>
+              <rect x="91" y="61" width="28" height="19" rx="2" fill="#fff2f5" stroke="#ce6481"/>
+              <path d="m92 63 13 9 13-9" stroke="#ce6481" stroke-linejoin="round"/>
+              <path class="envelope-heart" d="M105 75s-5-3-3-5c1-1 3 0 3 1 0-1 2-2 3-1 2 2-3 5-3 5Z" fill="#d65475"/>
             </g>
           </svg>
           <span class="reveal-label">Tap to read your letter <span aria-hidden="true">↗</span></span>

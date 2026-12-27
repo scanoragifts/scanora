@@ -14,7 +14,7 @@ const root = path.join(__dirname, "..");
 const output = path.join(root, "dist");
 const mime = {
   ".css": "text/css", ".html": "text/html", ".js": "text/javascript",
-  ".json": "application/json", ".png": "image/png", ".svg": "image/svg+xml",
+  ".jpg": "image/jpeg", ".json": "application/json", ".mp4": "video/mp4", ".png": "image/png", ".svg": "image/svg+xml",
   ".woff2": "font/woff2"
 };
 
@@ -73,14 +73,14 @@ function mockResumableCheckout() {
   };
 }
 
-async function seedSavedCheckout(page, base, previewChanges = {}) {
+async function seedSavedCheckout(page, base, previewChanges = {}, amount = 4900) {
   await page.goto(`${base}/?t=u`);
-  const tokens = await page.evaluate(async (changes) => {
+  const tokens = await page.evaluate(async ({ changes, amount }) => {
     const gift = { v: 2, niche: "gift", template: "gift", wish: "Saved wish", date: "2090-02-14", letter: "" };
     const savedToken = await window.ScanoraGiftCodec.encode(gift);
     const preview = { ...gift, ...changes };
     const previewToken = await window.ScanoraGiftCodec.encode(preview);
-    const order = { orderId: "order_saved123", keyId: "rzp_test_id", amount: 4900, currency: "INR",
+    const order = { orderId: "order_saved123", keyId: "rzp_test_id", amount, currency: "INR",
       niche: gift.niche, template: gift.template, templateType: gift.template, giftToken: savedToken };
     for (const storage of [localStorage, sessionStorage]) {
       storage.setItem("scanora-payment-recovery-v1", JSON.stringify(order));
@@ -88,7 +88,7 @@ async function seedSavedCheckout(page, base, previewChanges = {}) {
     sessionStorage.setItem("scanora-preview-v1", JSON.stringify(preview));
     sessionStorage.setItem("scanora-preview-token-v2", previewToken);
     return { savedToken, previewToken };
-  }, previewChanges);
+  }, { changes: previewChanges, amount });
   const code = previewChanges.template === "wedding" ? "w" : "u";
   await page.evaluate((templateCode) => history.replaceState(null, "", `/?t=${templateCode}#purchase`), code);
   await page.reload();
@@ -118,7 +118,7 @@ test("production browser flows render all templates and recover a mocked checkou
         await context.route(`${base}/api/cashfree-create-order`, async (route) => {
           orderRequests.push(route.request().postDataJSON());
           await route.fulfill({ json: {
-            order_id: `sc_${"a".repeat(32)}`, payment_session_id: "session_test", mode: "sandbox", amount: 19
+            order_id: `sc_${"a".repeat(32)}`, payment_session_id: "session_test", mode: "sandbox", amount: niche === "wedding" ? 99 : 49
           } });
         });
         await context.route(`${base}/api/cashfree-check-order`, async (route) => {
@@ -187,88 +187,83 @@ test("production browser flows render all templates and recover a mocked checkou
           }
           assert.equal(await page.locator("#error").isHidden(), true);
           assert.equal(await page.locator("#preview-banner").isVisible(), true);
-          const heading = page.locator("#keepsake-wish");
-          if (niche !== "wedding") {
-            assert.equal(await heading.getAttribute("aria-label") || await heading.textContent(), "A special day");
-          }
+          await page.locator("#video-opening").waitFor({ state: "visible" });
+          assert.equal(await page.locator("#video-opening-title").textContent(), niche === "gift" ? "A special day" : "Sam");
+          assert.equal(await page.locator("#opening-greeting").count(), 0);
+          if (niche === "wedding") assert.equal(await page.locator("#opening-partner").textContent(), "Alex");
+          assert.equal(await page.locator("#opening-video").evaluate((video) =>
+            video.getBoundingClientRect().top < document.querySelector("#video-opening-title").getBoundingClientRect().top), true);
+          assert.equal(await page.locator("#video-opening-title").evaluate((node) =>
+            getComputedStyle(node).fontFamily.includes("Great Vibes")), true);
+          assert.equal(await page.evaluate(() =>
+            [...document.fonts].some((font) => font.family === "Great Vibes" && font.status === "loaded")), true);
+          assert.match(await page.locator("#opening-video").getAttribute("src"),
+            niche === "gift" ? /birthday-opening\.mp4$/ : /love-opening\.mp4$/);
+          await page.waitForFunction(() => {
+            const video = document.querySelector("#opening-video");
+            return video.readyState >= 2 && !video.error;
+          }, null, { timeout: 15000 });
+          await page.setViewportSize({ width: 320, height: 700 });
+          assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+          const openingWidth = await page.locator("#opening-surface").evaluate((surface) => surface.clientWidth);
+          await page.locator("#video-opening.is-playing").waitFor({ state: "hidden", timeout: 20000 });
+          assert.equal(await page.locator("#video-opening").isVisible(), true);
+          assert.equal(await page.locator("#opening-video").isVisible(), true);
+          assert.ok(await page.locator("#opening-surface").evaluate((surface) => surface.clientWidth) < openingWidth);
+          assert.equal(await page.locator("#opening-copy").isHidden(), true);
+          assert.equal(await page.locator("#keepsake").evaluate((node) => node.inert), false);
+          await page.setViewportSize({ width: 1280, height: 720 });
           if (niche === "gift") {
+            assert.equal(await page.locator("#keepsake-wish, .mini-star").count(), 0);
+            assert.doesNotMatch(await page.locator("#keepsake").textContent(), /A special day/);
+            assert.equal(await page.locator("#keepsake").getAttribute("aria-label"), "Your keepsake");
             assert.equal(await page.locator("#names").isHidden(), true);
             assert.equal(await page.locator("#timer-label").textContent(), "Counting down to a day worth remembering...");
             assert.equal(await page.locator("#heartbeat-context").textContent(), "A day worth remembering is on its way.");
-            assert.equal(await heading.evaluate((node) =>
-              getComputedStyle(node).fontFamily.includes("Great Vibes") &&
-              [...document.fonts].some((font) => font.family === "Great Vibes" && font.status === "loaded")), true);
             assert.equal(await page.locator(".stroke-word, .ink-word").count(), 0);
-            assert.equal(await page.locator(".wish-divider").isVisible(), true);
-            await page.waitForFunction(() => document.querySelector(".details-grid").inert);
-            assert.equal(await heading.evaluate((node) => getComputedStyle(node).animationName), "wedding-name-fade");
-            assert.equal(await page.locator(".wish-line").first().evaluate((node) => getComputedStyle(node).animationName), "wedding-draw");
-            assert.equal(await page.locator(".wish-heart-fill").evaluate((node) => getComputedStyle(node).opacity), "0");
-            assert.equal(await page.locator(".wish-bloom-scene").evaluate((node) => getComputedStyle(node).visibility), "visible");
-            const openingTop = await page.locator("#wish-hero").evaluate((node) => node.getBoundingClientRect().top);
-            await page.waitForFunction(() => !document.querySelector(".details-grid").inert, null, { timeout: 10000 });
-            assert.ok(await page.locator("#wish-hero").evaluate((node) => node.getBoundingClientRect().top) < openingTop);
-            assert.equal(await page.locator(".wish-heart-fill").evaluate((node) => getComputedStyle(node).opacity), "1");
+            assert.equal(await page.locator(".wish-divider").count(), 0);
+            assert.equal(await page.locator("#wish-hero").isHidden(), true);
             assert.equal(animationAssets.length, 0, "Wish should not load the old stroke-writing font.");
             assert.equal(await page.locator(".wish-bloom-scene").evaluate((node) => getComputedStyle(node).visibility), "hidden");
-            await page.setViewportSize({ width: 375, height: 800 });
-            assert.equal(await page.locator("#wish-hero").evaluate((hero) => {
-              const bounds = hero.getBoundingClientRect();
-              return bounds.top < 60 && bounds.height < innerHeight * .3;
-            }), true, "The settled Wish heading should not reserve half the mobile screen.");
-            await page.setViewportSize({ width: 1280, height: 720 });
           }
+          await page.locator("#opening-surface").evaluate((surface) => Promise.all(surface.getAnimations().map((animation) => animation.finished)));
+          for (const width of [320, 375, 1280]) {
+            await page.setViewportSize({ width, height: 800 });
+            const layout = await page.locator("#opening-surface").evaluate((surface) => {
+              const bounds = surface.getBoundingClientRect();
+              return { width: bounds.width, left: bounds.left, right: document.documentElement.clientWidth - bounds.right,
+                viewport: document.documentElement.clientWidth };
+            });
+            assert.ok(layout.width >= Math.min(560, layout.viewport - 40) &&
+              layout.left >= 15 && layout.right >= 15 && Math.abs(layout.left - layout.right) < 1,
+            `The teddy image should be large and centered at ${width}px: ${JSON.stringify(layout)}`);
+            assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+          }
+          await page.setViewportSize({ width: 1280, height: 720 });
           if (niche === "wedding") {
-            assert.equal(await page.locator("#wedding-title").getAttribute("aria-label"), "Sam weds Alex");
-            assert.deepEqual(await page.locator("#wedding-title .wedding-name").allTextContents(), ["Sam", "Alex"]);
-            assert.equal(await page.locator(".wedding-name").first().evaluate((node) =>
+            assert.equal(await page.locator("#keepsake").getAttribute("aria-label"), "Wedding of Sam and Alex");
+            assert.equal(await page.locator("#names").textContent(), "Sam & Alex");
+            assert.equal(await page.locator("#names").evaluate((node) =>
               getComputedStyle(node).fontFamily.includes("Great Vibes") &&
               [...document.fonts].some((font) => font.family === "Great Vibes" && font.status === "loaded")), true);
-            assert.equal(await page.locator(".wedding-kicker").textContent(), "WE ARE GETTING MARRIED");
+            assert.equal(await page.locator(".heartbeat-panel").isHidden(), true);
+            assert.equal(await page.locator("#timer-label").textContent(), "COUNTING DOWN TO OUR WEDDING");
             assert.match(await page.locator("#remaining").textContent(), /6:30\s*pm/i);
             assert.equal(await page.getByText("Example venue").isVisible(), true);
             assert.match(await page.getByText("Open venue map").getAttribute("href"), /^https:\/\/www\.google\.com\/maps\/search/);
-            assert.equal(await page.locator(".wedding-line-start").evaluate((path) => getComputedStyle(path).animationName), "wedding-draw");
-            assert.equal(await page.locator(".wedding-word").textContent(), "WEDS");
-            assert.equal(await page.locator(".wedding-word-reveal").evaluate((node) => getComputedStyle(node).animationName), "wedding-word-write");
-            await page.waitForFunction(() => document.querySelector(".details-grid").inert);
-            assert.equal(await page.locator(".wish-bloom-scene").isVisible(), true);
-            assert.equal(await page.locator(".wish-bloom-cluster img").first().evaluate((node) => getComputedStyle(node).animationName), "wish-bloom-unfold");
-            assert.equal(await page.locator(".wedding-heart-fill").evaluate((node) => getComputedStyle(node).opacity), "0");
-            assert.equal(await page.locator(".wedding-name").first().evaluate((node) => getComputedStyle(node).animationName), "wedding-name-fade");
-            assert.equal(await page.locator(".details-grid").evaluate((node) => getComputedStyle(node).opacity), "0");
-            const openingTop = await page.locator("#wedding-hero").evaluate((hero) => hero.getBoundingClientRect().top);
-            const openingSize = await page.locator("#wedding-hero").evaluate((hero) => {
-              const rect = hero.getBoundingClientRect();
-              return { width: rect.width, height: rect.height };
-            });
-            await page.setViewportSize({ width: 320, height: 700 });
-            assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
-            assert.ok(await page.locator("#wedding-hero").evaluate((hero) => hero.getBoundingClientRect().top < innerHeight / 2));
-            await page.setViewportSize({ width: 1280, height: 720 });
-            await page.waitForFunction(() => !document.querySelector(".details-grid").inert, null, { timeout: 10000 });
-            assert.ok(await page.locator("#wedding-hero").evaluate((hero) => hero.getBoundingClientRect().top) < openingTop);
             assert.equal(await page.locator(".details-grid").evaluate((node) => getComputedStyle(node).opacity), "1");
             assert.equal(await page.locator(".wish-bloom-scene").isVisible(), false);
-            assert.deepEqual(await page.locator("#wedding-hero").evaluate((hero) => {
-              const rect = hero.getBoundingClientRect();
-              return { width: rect.width, height: rect.height };
-            }), openingSize, "The intro-to-screen-one transition must not resize the name panel.");
-            assert.equal(await page.locator("#wedding-hero").evaluate((hero) => {
-              const style = getComputedStyle(hero);
-              const glow = getComputedStyle(hero, "::before");
-              return glow.backgroundImage.includes("244, 203, 208") && style.animationName === "none";
-            }), true);
-            assert.deepEqual(await page.locator(".wedding-heart-fill").evaluate((node) => {
-              const style = getComputedStyle(node);
-              return { fill: style.fill, opacity: style.opacity };
-            }), { fill: "rgb(244, 203, 208)", opacity: "1" });
           }
           {
             await page.emulateMedia({ reducedMotion: "reduce" });
             if (niche === "wedding") await page.waitForFunction(() => !document.querySelector(".details-grid").inert);
             await page.locator("#open-letter").click();
             await page.locator("#letter-screen").waitFor({ state: "visible" });
+            assert.equal(await page.locator("#video-opening").isHidden(), true);
+            assert.equal(await page.locator("body").evaluate((body) => getComputedStyle(body).backgroundColor), "rgb(255, 241, 245)");
+            assert.equal(await page.locator(".letter-card").evaluate((card) => getComputedStyle(card).backgroundColor), "rgb(255, 249, 251)");
+            assert.equal(await page.locator("#letter-bird-perch .bird-wing-far").getAttribute("fill"),
+              await page.locator("#open-letter .bird-wing-far").getAttribute("fill"));
             if (niche === "gift") {
               assert.equal(await page.locator("#letter-heading").textContent(), "Just for you.");
               assert.match(await page.locator("#letter-text").textContent(), /people like you/);
@@ -285,19 +280,26 @@ test("production browser flows render all templates and recover a mocked checkou
             }
             await page.goBack();
             await page.locator("#keepsake").waitFor({ state: "visible" });
+            assert.equal(await page.locator("#video-opening").isVisible(), true);
           }
 
-          assert.match(await page.locator("#preview-unlock").textContent(), /₹19/);
+          assert.match(await page.locator("#preview-unlock").textContent(), new RegExp(`₹${niche === "wedding" ? 99 : 49}`));
           const buttonPosition = await page.locator("#preview-unlock").evaluate((button) => button.getBoundingClientRect().right);
           assert.ok(Math.abs(buttonPosition - await page.evaluate(() => innerWidth)) < 2, "pay button stays at the side");
           if (niche === "gift") assert.match(await page.locator(".reveal-label").textContent(), /Tap to read your letter/);
           await page.locator("#preview-unlock").click();
           await page.waitForURL(`${base}/${code ? `?t=${code}` : ""}#purchase`);
           await page.locator("#checkout").waitFor({ state: "visible" });
+          assert.match(await page.locator("#purchase").textContent(), new RegExp(`₹${niche === "wedding" ? 99 : 49}`));
           assert.equal(await page.locator("#consent-dialog").count(), 0);
           assert.equal(await page.locator("#policy-accept").isChecked(), false);
+          await page.locator("#policy-accept").evaluate((checkbox) => {
+            checkbox.addEventListener("invalid", () => { window.consentValidationShown = true; });
+          });
           await page.locator("#purchase").click();
           assert.equal(orderRequests.length, 0, "age and policy acceptance is required");
+          assert.match(await page.locator("#form-error").textContent(), /Please accept the Terms/);
+          assert.equal(await page.evaluate(() => window.consentValidationShown), undefined);
           await page.locator("#policy-accept").check();
           await page.locator("#purchase").click();
           assert.equal(await page.locator('[name="niche"]').isHidden(), true);
@@ -309,7 +311,8 @@ test("production browser flows render all templates and recover a mocked checkou
           const finalUrl = await giftUrlFor(page);
           assert.equal(await page.locator("#gift-card-result").isVisible(), true);
           assert.deepEqual(await page.locator("#result a, #result button, #result input, #result summary").count(), 1);
-          assert.equal(await page.locator("#download-gift-card").getAttribute("aria-label"), "Download gift card");
+          assert.equal(await page.locator("#download-gift-card").getAttribute("aria-label"),
+            niche === "wedding" ? "Download wedding QR code" : "Download gift card");
           const templateType = niche;
           assert.deepEqual(orderRequests, [{ ref: "SHOP101", templateType }]);
           assert.deepEqual(completionRequests, [{
@@ -375,6 +378,170 @@ test("production browser flows render all templates and recover a mocked checkou
         }
       });
     }
+    await t.test("Love creates a personalized keepsake and restores a paid gift", async () => {
+      const context = await browser.newContext({ viewport: { width: 375, height: 800 } });
+      await context.route(`${base}/**`, routeBuild());
+      await context.addInitScript(mockResumableCheckout);
+      await context.addInitScript(() => { window.completeCashfreePayments = true; });
+      const orders = [];
+      const checks = [];
+      await context.route(`${base}/api/cashfree-create-order`, async (route) => {
+        orders.push(route.request().postDataJSON());
+        await route.fulfill({ json: {
+          order_id: `sc_${"b".repeat(32)}`, payment_session_id: "session_love", mode: "sandbox", amount: 49
+        } });
+      });
+      await context.route(`${base}/api/cashfree-check-order`, async (route) => {
+        checks.push(route.request().postDataJSON());
+        await route.fulfill({ json: { state: "paid", order_id: `sc_${"b".repeat(32)}` } });
+      });
+      const page = await context.newPage();
+      const errors = [];
+      page.on("pageerror", (error) => errors.push(error.message));
+      try {
+        await page.goto(`${base}/`);
+        await page.getByRole("link", { name: /Love Celebrate your story/ }).click();
+        await page.waitForURL(`${base}/?t=l`);
+        assert.equal(await page.getByLabel("Relationship date").evaluate((input) => input.required), true);
+        assert.equal(await page.locator("#create-form").evaluate((form) => form.checkValidity()), false);
+        await page.getByLabel("First name").fill("Sam");
+        await page.getByLabel("Second name").fill("Alex");
+        await page.getByLabel("Relationship date").fill("2020-02-14");
+        await page.getByRole("radio", { name: "Yes" }).check();
+        await page.locator('[name="letter"]').fill("Our story is my favorite.");
+        await page.locator("#preview-submit").click();
+        await page.waitForURL(`${base}/preview?t=l`);
+        await page.locator("#video-opening.is-playing").waitFor({ state: "visible" });
+        assert.equal(await page.locator("#video-opening-title").textContent(), "Sam");
+        assert.equal(await page.locator("#opening-partner").textContent(), "Alex");
+        assert.match(await page.locator("#opening-video").getAttribute("src"), /love-opening\.mp4$/);
+        await page.emulateMedia({ reducedMotion: "reduce" });
+        await page.locator("#video-opening.is-playing").waitFor({ state: "hidden" });
+        assert.equal(await page.locator("#video-opening").isVisible(), true);
+        assert.equal(await page.locator("#names").textContent(), "Sam & Alex");
+        assert.equal(await page.locator("#timer-label").textContent(), "Together since");
+        assert.equal(await page.locator("#heartbeat-label").textContent(), "HEARTBEATS SHARED");
+        assert.notEqual(await page.locator("#heartbeats").textContent(), "0");
+        assert.equal(await page.locator("#next-label").textContent(), "NEXT ANNIVERSARY");
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+        await page.locator("#open-letter").click();
+        await page.locator("#letter-screen").waitFor({ state: "visible" });
+        assert.equal(await page.locator("#letter-text").textContent(), "Our story is my favorite.");
+        await page.goBack();
+        assert.match(await page.locator("#preview-unlock").textContent(), /₹49/);
+        await page.locator("#preview-unlock").click();
+        await page.waitForURL(`${base}/?t=l#purchase`);
+        assert.match(await page.locator("#purchase").textContent(), /₹49/);
+        await page.locator("#policy-accept").check();
+        await page.locator("#purchase").click();
+        await page.locator("#download-gift-card").waitFor({ state: "visible" });
+        assert.deepEqual(orders, [{ ref: "direct", templateType: "love" }]);
+        assert.deepEqual(checks, [{ order_id: `sc_${"b".repeat(32)}`, template_type: "love" }]);
+        const finalUrl = await giftUrlFor(page);
+        await page.reload();
+        await page.locator("#download-gift-card").waitFor({ state: "visible" });
+        assert.equal(await giftUrlFor(page), finalUrl);
+        await page.goto(finalUrl);
+        await page.locator("#gift").waitFor({ state: "visible" });
+        assert.equal(await page.locator("#names").textContent(), "Sam & Alex");
+        const token = await page.evaluate(async () => {
+          const gift = await window.ScanoraGiftCodec.decode(decodeURIComponent(location.hash.slice(1)));
+          return window.ScanoraGiftCodec.encode({ ...gift, date: "2090-02-14", letter: "" });
+        });
+        await page.goto(`${base}/g#${token}`);
+        await page.reload();
+        await page.locator("#gift").waitFor({ state: "visible" });
+        assert.equal(await page.locator("#timer-label").textContent(), "Counting down to your beginning...");
+        assert.equal(await page.locator("#heartbeats").textContent(), "0");
+        assert.equal(await page.locator("#next-label").textContent(), "OUR SPECIAL DAY");
+        await page.locator("#open-letter").click();
+        await page.locator("#letter-screen").waitFor({ state: "visible" });
+        assert.match(await page.locator("#letter-text").textContent(), /Every moment with you/);
+        assert.deepEqual(errors, []);
+      } finally { await context.close(); }
+    });
+    await t.test("blocked video can be skipped and reduced motion skips playback", async () => {
+      const context = await browser.newContext({ viewport: { width: 320, height: 700 } });
+      await context.route(`${base}/**`, routeBuild());
+      await context.addInitScript(() => {
+        window.openingPlayAttempts = 0;
+        HTMLMediaElement.prototype.play = () => {
+          window.openingPlayAttempts++;
+          return Promise.reject(new DOMException("Autoplay blocked", "NotAllowedError"));
+        };
+      });
+      const page = await context.newPage();
+      try {
+        await page.goto(`${base}/?t=u`);
+        await page.locator('[name="wish"]').fill("Happy birthday, Priya!");
+        await page.locator("#preview-submit").click();
+        await page.locator("#opening-status").waitFor({ state: "visible" });
+        assert.match(await page.locator("#opening-status").textContent(), /couldn't play/i);
+        assert.equal(await page.locator("#opening-play").isVisible(), true);
+        assert.equal(await page.locator("#keepsake").evaluate((node) => node.inert), true);
+        await page.locator("#opening-play").click();
+        await page.waitForFunction(() => window.openingPlayAttempts === 2);
+        await page.locator("#opening-continue").click();
+        assert.equal(await page.locator("#video-opening").isVisible(), true);
+        assert.equal(await page.locator("#opening-end-frame").isVisible(), true);
+        assert.equal(await page.locator("#keepsake").evaluate((node) => node.inert), false);
+        assert.equal(await page.locator("#video-opening-title").textContent(), "Happy birthday, Priya!");
+        assert.equal(await page.evaluate(() => document.activeElement.id), "keepsake");
+        await page.reload();
+        await page.locator("#gift").waitFor({ state: "visible" });
+        await page.locator("#opening-status").waitFor({ state: "visible" });
+        await page.emulateMedia({ reducedMotion: "reduce" });
+        await page.locator("#video-opening.is-playing").waitFor({ state: "hidden" });
+        assert.equal(await page.locator("#keepsake").evaluate((node) => node.inert), false);
+        await page.reload();
+        await page.locator("#gift").waitFor({ state: "visible" });
+        assert.equal(await page.locator("#video-opening").isVisible(), true);
+        assert.equal(await page.locator("#opening-end-frame").isVisible(), true);
+        assert.equal(await page.locator("#opening-video").getAttribute("src"), null);
+      } finally { await context.close(); }
+    });
+    await t.test("wedding opening can be skipped when playback is blocked", async () => {
+      const context = await browser.newContext();
+      await context.route(`${base}/**`, routeBuild());
+      await context.addInitScript(() => {
+        HTMLMediaElement.prototype.play = () => Promise.reject(new DOMException("Autoplay blocked", "NotAllowedError"));
+      });
+      const page = await context.newPage();
+      try {
+        await page.goto(`${base}/?t=w`);
+        await page.getByLabel("Groom's name").fill("Sam");
+        await page.getByLabel("Bride's name").fill("Alex");
+        await page.getByLabel("Wedding date").fill("2090-02-14");
+        await page.getByLabel("Wedding hour").fill("6");
+        await page.getByLabel("Wedding minute").fill("30");
+        await page.getByLabel("AM or PM").selectOption("PM");
+        await page.getByLabel("Wedding venue or address").fill("Example venue");
+        await page.locator("#preview-submit").click();
+        await page.locator("#opening-status").waitFor({ state: "visible" });
+        await page.locator("#opening-continue").click();
+        assert.equal(await page.evaluate(() => document.activeElement.id), "keepsake");
+        assert.equal(await page.locator("#opening-end-frame").isVisible(), true);
+        assert.equal(await page.locator("#names").textContent(), "Sam & Alex");
+        assert.equal(await page.locator(".heartbeat-panel").isHidden(), true);
+      } finally { await context.close(); }
+    });
+    await t.test("unavailable opening video leaves the gift accessible", async () => {
+      const context = await browser.newContext();
+      await context.route(`${base}/**`, routeBuild());
+      await context.route(`${base}/birthday-opening.mp4`, (route) => route.fulfill({ status: 404 }));
+      const page = await context.newPage();
+      try {
+        await page.goto(`${base}/?t=u`);
+        await page.locator('[name="wish"]').fill("Happy birthday!");
+        await page.locator("#preview-submit").click();
+        await page.locator("#opening-status").waitFor({ state: "visible" });
+        assert.match(await page.locator("#opening-status").textContent(), /couldn't (load|play)/i);
+        await page.locator("#opening-continue").click();
+        assert.equal(await page.locator("#keepsake").evaluate((node) => node.inert), false);
+        assert.equal(await page.locator("#video-opening-title").textContent(), "Happy birthday!");
+        assert.equal(await page.evaluate(() => document.activeElement.id), "keepsake");
+      } finally { await context.close(); }
+    });
     await t.test("cards download with scannable links", { timeout: 60000 }, async () => {
       const context = await browser.newContext({ reducedMotion: "reduce" });
       await context.route(`${base}/**`, routeBuild());
@@ -441,6 +608,80 @@ test("production browser flows render all templates and recover a mocked checkou
         }
       } finally { await context.close(); }
     });
+    await t.test("Love cards and standalone Wedding QR codes retain scannable links", { timeout: 60000 }, async () => {
+      const context = await browser.newContext({ reducedMotion: "reduce" });
+      await context.route(`${base}/**`, routeBuild());
+      const page = await context.newPage();
+      try {
+        for (const [template, long] of [["love", false], ["wedding", false], ["wedding", true]]) {
+          await page.goto(`${base}/?t=${template === "love" ? "l" : "w"}`);
+          const url = await page.evaluate(async ({ template, long }) => {
+            const letter = long ? Array.from({ length: 500 }, (_, i) =>
+              String.fromCharCode(0x4e00 + ((i * 193) % 5000))).join("") : "A special day.";
+            const gift = {
+              v: 2, niche: template, template, partner1: "Alex", partner2: "Sam",
+              date: "2090-02-14", time: "18:30", venue: "Example venue", letter
+            };
+            const token = await window.ScanoraGiftCodec.encode(gift);
+            const url = window.ScanoraGiftCodec.giftUrl(token);
+            localStorage.setItem("scanora-unlocked-v2", JSON.stringify({ url, order: { niche: template } }));
+            return url;
+          }, { template, long });
+          await page.reload();
+          await page.locator("#download-gift-card").waitFor({ state: "visible", timeout: 10000 });
+          const encoded = await page.evaluate(async () => {
+            const source = document.getElementById("gift-card-preview");
+            const scaled = document.createElement("canvas");
+            scaled.width = 1024;
+            scaled.height = Math.round(source.height * scaled.width / source.width);
+            scaled.getContext("2d").drawImage(source, 0, 0, scaled.width, scaled.height);
+            const jpeg = new Image();
+            jpeg.src = scaled.toDataURL("image/jpeg", 0.82);
+            await jpeg.decode();
+            scaled.getContext("2d").drawImage(jpeg, 0, 0);
+            return scaled.toDataURL("image/png").split(",")[1];
+          });
+          const scaled = PNG.sync.read(Buffer.from(encoded, "base64"));
+          assert.equal(jsQR(new Uint8ClampedArray(scaled.data), scaled.width, scaled.height)?.data, url);
+          const [download] = await Promise.all([
+            page.waitForEvent("download"),
+            page.locator("#download-gift-card").click()
+          ]);
+          assert.equal(download.suggestedFilename(), template === "wedding" ? "scanora-wedding-qr.png" : "scanora-gift.png");
+          if (template === "wedding") {
+            assert.equal(await page.locator("#gift-card-preview").getAttribute("aria-label"), "Your wedding invitation QR code");
+            const chunks = [];
+            for await (const chunk of await download.createReadStream()) chunks.push(chunk);
+            const image = PNG.sync.read(Buffer.concat(chunks));
+            assert.equal(image.width, image.height);
+            let minX = image.width, minY = image.height, maxX = -1, maxY = -1;
+            for (let y = 0; y < image.height; y++) {
+              for (let x = 0; x < image.width; x++) {
+                const offset = (y * image.width + x) * 4;
+                const pixel = image.data[offset];
+                assert.ok((pixel === 0 || pixel === 255) && image.data[offset + 1] === pixel &&
+                  image.data[offset + 2] === pixel && image.data[offset + 3] === 255);
+                if (pixel === 0) {
+                  minX = Math.min(minX, x); minY = Math.min(minY, y);
+                  maxX = Math.max(maxX, x); maxY = Math.max(maxY, y);
+                }
+              }
+            }
+            let finderWidth = 0;
+            while (image.data[(minY * image.width + minX + finderWidth) * 4] === 0) finderWidth++;
+            const moduleSize = finderWidth / 7;
+            assert.equal(Number.isInteger(moduleSize), true);
+            assert.deepEqual([minX, minY, image.width - 1 - maxX, image.height - 1 - maxY],
+              Array(4).fill(moduleSize * 4));
+            const layout = await page.locator("#gift-card-result").evaluate((result) => ({
+              image: result.querySelector("canvas").getBoundingClientRect().toJSON(),
+              button: result.querySelector("a").getBoundingClientRect().toJSON()
+            }));
+            assert.ok(layout.button.top >= layout.image.bottom, "download icon must not cover the QR");
+          }
+        }
+      } finally { await context.close(); }
+    });
     await t.test("hosted UPI checkout retains recovery on mobile, desktop and error", async () => {
       for (const kind of ["mobile", "desktop", "unsupported"]) {
         const context = await browser.newContext({
@@ -455,7 +696,7 @@ test("production browser flows render all templates and recover a mocked checkou
         let state = "unpaid";
         await context.route(`${base}/api/cashfree-create-order`, async (route) => {
           created++;
-          await route.fulfill({ json: { order_id: id, payment_session_id: "session_demo", mode: "sandbox", amount: 19 } });
+          await route.fulfill({ json: { order_id: id, payment_session_id: "session_demo", mode: "sandbox", amount: 49 } });
         });
         await context.route(`${base}/api/cashfree-check-order`, async (route) => {
           await route.fulfill({ json: { state, order_id: id } });
@@ -529,7 +770,7 @@ test("production browser flows render all templates and recover a mocked checkou
         await context.route(`${base}/api/cashfree-create-order`, async (route) => {
           created.push(route.request().postDataJSON());
           await route.fulfill({ json: {
-            order_id: `sc_${"b".repeat(32)}`, payment_session_id: "session_new", mode: "sandbox", amount: 19
+            order_id: `sc_${"b".repeat(32)}`, payment_session_id: "session_new", mode: "sandbox", amount: 49
           } });
         });
         const page = await context.newPage();
@@ -575,7 +816,7 @@ test("production browser flows render all templates and recover a mocked checkou
         const errors = [];
         page.on("pageerror", (error) => errors.push(error.message));
         try {
-          const { savedToken, previewToken } = await seedSavedCheckout(page, base, previewChanges);
+          const { savedToken, previewToken } = await seedSavedCheckout(page, base, previewChanges, 1900);
           assert.notEqual(savedToken, previewToken);
           await page.locator("#policy-accept").check();
           await page.evaluate(() => {
@@ -641,7 +882,7 @@ test("production browser flows render all templates and recover a mocked checkou
       await context.addInitScript(() => { window.completeCashfreePayments = true; });
       const id = `sc_${"f".repeat(32)}`;
       await context.route(`${base}/api/cashfree-create-order`, async (route) => {
-        await route.fulfill({ json: { order_id: id, payment_session_id: "session_test", mode: "sandbox", amount: 19 } });
+        await route.fulfill({ json: { order_id: id, payment_session_id: "session_test", mode: "sandbox", amount: 49 } });
       });
       await context.route(`${base}/api/cashfree-check-order`, async (route) => {
         await route.fulfill({ json: { state: "paid", order_id: id } });
@@ -677,7 +918,8 @@ test("production browser flows render all templates and recover a mocked checkou
         await page.locator("#gift").waitFor({ state: "visible" });
         assert.equal(await page.locator(".timer").isHidden(), true);
         assert.equal(await page.locator(".details-grid").isHidden(), true);
-        assert.equal(await page.locator("#keepsake-wish").textContent(), "Merry Christmas!");
+        assert.equal(await page.locator("#video-opening-title").textContent(), "Merry Christmas!");
+        assert.doesNotMatch(await page.locator("#keepsake").textContent(), /Merry Christmas!/);
         assert.deepEqual(errors, []);
       } finally { await context.close(); }
     });
@@ -698,7 +940,7 @@ test("production browser flows render all templates and recover a mocked checkou
         const token = await page.evaluate(async (orderId) => {
           const gift = { v: 2, niche: "gift", template: "gift", wish: "Cashfree wish", date: "2090-02-14", letter: "" };
           const token = await window.ScanoraGiftCodec.encode(gift);
-          const order = { provider: "cashfree", orderId, mode: "sandbox", paymentSessionId: "session_saved", amount: 1900,
+          const order = { provider: "cashfree", orderId, mode: "sandbox", paymentSessionId: "session_saved", amount: 4900,
             niche: "gift", template: "gift", templateType: "gift", giftToken: token };
           localStorage.setItem("scanora-payment-recovery-v1", JSON.stringify(order));
           sessionStorage.setItem("scanora-preview-token-v2", token);
@@ -837,7 +1079,7 @@ test("production browser flows render all templates and recover a mocked checkou
         });
         await assert.rejects(page.evaluate(() => window.ScanoraGiftCodec.encode({
           template: "business", wish: "Legacy Studio", phone: "919876543210"
-        })), /Please choose Wish or Invitation/);
+        })), /Please choose Wish, Love or Invitation/);
         await page.goto(`${base}/preview?t=b`);
         await page.locator("#error").waitFor({ state: "visible" });
         assert.match(await page.locator("#error").textContent(), /no longer available/);
@@ -870,7 +1112,7 @@ test("production browser flows render all templates and recover a mocked checkou
         await page.locator("#preview-submit").click();
         await page.waitForURL(`${base}/preview?t=u`);
         await page.locator("#gift").waitFor({ state: "visible" });
-        assert.equal(await page.locator("#keepsake-wish").textContent(), "A fresh wish");
+        assert.equal(await page.locator("#video-opening-title").textContent(), "A fresh wish");
         assert.deepEqual(errors, []);
       } finally { await context.close(); }
     });
@@ -907,26 +1149,21 @@ test("production browser flows render all templates and recover a mocked checkou
         await page.locator("#gift").waitFor({ state: "visible" });
         assert.match(await page.locator("#remaining").textContent(), /12:05\s*am/i);
         assert.equal(await page.evaluate(() => JSON.parse(sessionStorage.getItem("scanora-preview-v1")).time), "00:05");
-        assert.equal(await page.locator(".wedding-line-start").evaluate((path) => getComputedStyle(path).animationName), "none");
-        assert.equal(await page.locator(".wedding-heart-fill").evaluate((path) => getComputedStyle(path).opacity), "1");
+        assert.equal(await page.locator("#opening-end-frame").isVisible(), true);
+        assert.equal(await page.locator("#names").textContent(), "Ravi & Venkata Satyanarayana");
         assert.equal(await page.locator(".wish-bloom-scene").isVisible(), false);
-        assert.equal(await page.locator("#wedding-hero").evaluate((hero) =>
-          getComputedStyle(hero, "::before").backgroundImage.includes("244, 203, 208")), true);
         await page.setViewportSize({ width: 320, height: 700 });
-        const layout = await page.locator("#wedding-title").evaluate((title) => {
-          const titleRect = title.getBoundingClientRect();
-          const [groom, bride] = title.querySelectorAll(".wedding-name");
-          const divider = title.querySelector(".wedding-weds").getBoundingClientRect();
+        await page.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth);
+        const layout = await page.locator("#names").evaluate((names) => {
+          const namesRect = names.getBoundingClientRect();
+          const heroRect = names.parentElement.getBoundingClientRect();
           return {
             overflow: document.documentElement.scrollWidth > innerWidth,
-            centered: [groom, bride].every((name) => {
-              const rect = name.getBoundingClientRect();
-              return Math.abs(rect.left + rect.width / 2 - (titleRect.left + titleRect.width / 2)) < 1;
-            }),
-            ordered: groom.getBoundingClientRect().bottom <= divider.top && divider.bottom <= bride.getBoundingClientRect().top
+            centered: Math.abs(namesRect.left + namesRect.width / 2 - (heroRect.left + heroRect.width / 2)) < 1,
+            fits: names.scrollWidth <= names.clientWidth
           };
         });
-        assert.deepEqual(layout, { overflow: false, centered: true, ordered: true });
+        assert.deepEqual(layout, { overflow: false, centered: true, fits: true });
         assert.equal(await page.getByText("Open venue map").getAttribute("href"), "https://maps.app.goo.gl/SGx6ntbMT5nsHnYb7");
         assert.equal(await page.getByText("https://maps.app.goo.gl/SGx6ntbMT5nsHnYb7").count(), 0);
         await page.locator("#open-letter").click();
@@ -989,8 +1226,7 @@ test("production browser flows render all templates and recover a mocked checkou
         await page.locator('[name="wish"]').fill("W".repeat(120));
         await fillDate();
         await openPreview("u");
-        assert.equal(await page.locator(".wish-line").first().evaluate((node) => getComputedStyle(node).animationName), "none");
-        assert.equal(await page.locator(".wish-heart-fill").evaluate((node) => getComputedStyle(node).opacity), "1");
+        assert.equal(await page.locator(".wish-divider").count(), 0);
         await assertNoHorizontalOverflow("long wish");
         await page.locator("#open-letter").click();
         await page.locator("#letter-screen").waitFor({ state: "visible" });
@@ -1018,11 +1254,7 @@ test("production browser flows render all templates and recover a mocked checkou
         await page.locator('[name="partner1"]').fill("Satya Kumari");
         await openPreview("w");
         await page.setViewportSize({ width: 320, height: 800 });
-        await page.waitForFunction(() => [...document.querySelectorAll(".wedding-name")].every((name) => {
-          const range = document.createRange();
-          range.selectNodeContents(name);
-          return range.getClientRects().length === 1 && name.scrollWidth <= name.clientWidth;
-        }));
+        assert.equal(await page.locator("#names").evaluate((names) => names.scrollWidth <= names.clientWidth), true);
         await page.locator("#open-letter").click();
         await page.locator("#letter-screen").waitFor({ state: "visible" });
         assert.equal(await page.locator(".letter-bird-perch").evaluate((bird) => bird.getBoundingClientRect().width), 104);
@@ -1052,18 +1284,15 @@ test("production browser flows render all templates and recover a mocked checkou
         assert.equal(await page.locator(".wedding-frame").count(), 0);
         for (const viewport of [{ width: 320, height: 700 }, { width: 360, height: 795 }, { width: 375, height: 812 }]) {
           await page.setViewportSize(viewport);
-          const layout = await page.locator("#wedding-hero").evaluate((hero) => ({
+          const layout = await page.locator("#wish-hero").evaluate((hero) => ({
             heroHeight: hero.getBoundingClientRect().height,
             viewportHeight: innerHeight,
-            nameSizes: [...hero.querySelectorAll(".wedding-name")].map((name) => parseFloat(getComputedStyle(name).fontSize)),
-            bird: document.querySelector("#open-letter .messenger-bird").getBoundingClientRect().toJSON(),
-            noteBottom: document.querySelector("#open-letter").getBoundingClientRect().bottom,
-            unlockTop: document.querySelector("#preview-unlock").getBoundingClientRect().top
+            nameSize: parseFloat(getComputedStyle(hero.querySelector("#names")).fontSize),
+            bird: document.querySelector("#open-letter .messenger-bird").getBoundingClientRect().toJSON()
           }));
           assert.ok(layout.heroHeight <= layout.viewportHeight * .3, "Short wedding names should not occupy half the mobile screen.");
-          assert.ok(layout.nameSizes.every((size) => size >= 36), "Compact spacing must not shrink short calligraphy names.");
+          assert.ok(layout.nameSize >= 36, "Short calligraphy names should remain readable.");
           assert.equal(layout.bird.width, 104);
-          assert.ok(layout.bird.bottom <= layout.viewportHeight, "The full-size bird should remain within the first mobile screen.");
           if (viewport.height >= 795) {
             await page.locator("#open-letter").scrollIntoViewIfNeeded();
             await page.locator("#open-letter").evaluate((note) => note.scrollIntoView({ block: "center" }));
@@ -1177,9 +1406,9 @@ test("production browser flows render all templates and recover a mocked checkou
           assert.equal(await page.locator("#template-chooser").isVisible(), true);
           assert.equal(await page.locator("#personalisation").isHidden(), true);
           assert.equal(await page.locator("#checkout").isHidden(), true);
-          assert.deepEqual(await page.locator(".template-option strong").allTextContents(), ["Wish", "Invitation"]);
+          assert.deepEqual(await page.locator(".template-option strong").allTextContents(), ["Wish", "Love", "Invitation"]);
           for (const [label, code, niche] of [
-            ["Wish", "u", "gift"], ["Invitation", "w", "wedding"]
+            ["Wish", "u", "gift"], ["Love", "l", "love"], ["Invitation", "w", "wedding"]
           ]) {
             const link = page.getByRole("link", { name: new RegExp(label) });
             const url = new URL(await link.getAttribute("href"), base);

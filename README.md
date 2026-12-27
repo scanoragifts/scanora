@@ -1,34 +1,30 @@
 # Scanora
 
-Scanora is a static-first digital gift creator offering only a Wish keepsake and
-a Wedding Invitation. Both
-templates cost ₹19 as a one-time payment.
+Scanora is a static-first digital gift creator offering Wish and Love keepsakes
+and a Wedding Invitation. Wish and Love cost ₹49 each; Wedding costs ₹99,
+as one-time payments.
 
 Responsive templates retain the six-unit timer in one row and the transparent
-floating preview action. Wedding names shrink to fit their
-available width before wrapping exceptionally long text at a readable minimum.
+floating preview action. Couple names wrap within the available width.
 Letter headings allow up to three lines before reducing their size, and the
 decorative messenger bird retains its original size.
 On mobile, shorter letter headings sit beside the bird; longer headings use
 a centered stack rather than leaving the bird isolated at the right edge.
 
 Wish uses the same locally hosted Great Vibes calligraphy as the wedding names.
-Its date is optional: without one the page displays the wish and letter without
+Its date is optional: without one the opening and letter are shown without
 the timer, heartbeat estimate, or recurring-date section. Wedding dates remain
 required. Date entry uses the browser's native date picker.
-Its opening fades in the wish and draws a line-heart-line flourish against the
-floral background before moving upward to reveal the details. Reduced-motion
-preferences show the completed design immediately.
-After the opening, Wish uses a content-sized heading area. Wedding keeps its
-original floral intro, then shows a compact, borderless name lockup with
-a static blush glow on its first screen. It sizes to its content rather than
-reserving a large portion of the mobile viewport, leaving more room for the
-timer and messenger bird. The first screen distributes spare height between
-sections with balanced outer padding, leaving clearance for the floating preview
-button. Longer content grows naturally instead of being squeezed to fit.
-The name lockup's dimensions stay constant during the opening so the transition
-remains smooth. The letter
-retains its own paper background.
+Wish, Love and Wedding open with teddy-bear videos above personalized
+text in the existing calligraphy font. The videos shrink into the keepsake
+header after the opening.
+If playback fails, viewers can retry or continue;
+reduced-motion preferences show the final illustration immediately.
+After the opening, each template shows a larger, centered teddy image with clear
+margins; the wish message is not repeated on the keepsake. Love and Wedding show
+the couple's names together. Wedding retains its countdown and venue instead of
+heartbeats. Longer content grows naturally. The letter and messenger bird use a
+pink paper theme.
 
 The site has no user accounts or gift-content database. Preview rendering,
 AES-GCM URL encoding, final gift rendering, and QR generation happen in the
@@ -109,7 +105,7 @@ is local build and test tooling; it is not deployed.
    The form draft and optional `?ref=SHOP101` referral are kept in
    `sessionStorage`. Tapping Pay opens checkout, where the customer confirms
    they are 18 or older and accepts the policies before paying.
-2. `/api/cashfree-create-order` creates a fixed ₹19 INR UPI-only Cashfree order
+2. `/api/cashfree-create-order` creates a template-priced INR UPI-only Cashfree order
    with the fixed phone placeholder, referral and template; Scanora does
    not request the customer's phone number. Scanora does not store a commission
    or customer database.
@@ -118,11 +114,14 @@ is local build and test tooling; it is not deployed.
    captured UPI payment, amount, currency, template and refunds with Cashfree.
    The redirect alone is not proof of payment.
 4. After verification, the browser uses the preview's encrypted gift URL.
-   The result page displays a floral PNG keepsake with a download icon.
-   The card uses a large greeting, wish or names, and a personal closing line, without
+   The result page displays a PNG with a download icon. Wish and Love receive
+   a floral greeting card with a large greeting, wish or names, and a personal closing line, without
    small-print taglines. Its burgundy QR has rounded modules and finder frames,
    with a clear four-module quiet zone and no artwork over its data. Longer links
-   receive a larger code to preserve readability. If a link cannot fit in a QR,
+   receive a larger code to preserve readability. Wedding receives a standalone
+   black-on-white square QR with a four-module quiet zone for use on invitations.
+   Test the printed QR at its intended size before distributing invitations.
+   If a link cannot fit in a QR,
    an explicit error appears. The unlocked
    result is saved in local and session storage for same-browser recovery.
 5. Saved checkout details are checked automatically on return and when
@@ -140,16 +139,19 @@ is local build and test tooling; it is not deployed.
    Recovery requires
    the original browser's saved data; there is no server-side gift backup.
 
-Shop links can select the form directly with `?t=u` (Wish) or `?t=w`
+Shop links can select the form directly with `?t=u` (Wish), `?t=l` (Love), or `?t=w`
 (Invitation). Add a referral with, for example,
 `?t=u&ref=SHOP101`. Missing or invalid template codes show a chooser before
 the form; legacy `n` parameters do not select a template. A shop link takes
 precedence over a saved draft for another template.
 
 The former Business template is no longer available: `?t=b` shows the
-two-template chooser, old Business links show an unavailable message, and
-payment endpoints accept only `gift` (Wish) and `wedding` (Invitation).
+template chooser, old Business links show an unavailable message, and
+Cashfree payment endpoints accept `gift` (Wish), `love` (Love), and `wedding` (Invitation).
 Removed-template drafts and previews are not restored as Wish pages.
+
+Love collects two names, a relationship date and an optional letter. Its timer,
+anniversary and one-heart heartbeat estimate use that date.
 
 The wedding form collects the couple's names, date, 12-hour time, venue and an
 optional message. The invitation shows the names and event details; if no
@@ -180,7 +182,7 @@ a gift.
 - Policy pages are rendered from `server/direct-pages.cjs` at build time as
   static HTML and served directly by Vite during local development. About,
   Pricing, Privacy, Terms, Refunds, Delivery and Contact reuse Scanora's policy
-  content and design, adapted for Wish/Invitation, signed and provider-side
+  content and design, adapted for Wish, Love and Invitation, signed and provider-side
   payment verification and automatic browser-only recovery. Policy headings and prices use baseline-aligned
   lining numerals. The source module is not deployed as a server.
 - `scripts/build-pages.cjs` copies the licensed local font files, emits
@@ -188,7 +190,7 @@ a gift.
   execution to `/api/*`.
 - Wedding names use Great Vibes, locally bundled from Fontsource under the SIL
   Open Font License 1.1; the license is included in the built fonts directory.
-- Wish and Invitation retain their existing visual styles and local fonts.
+- Templates use locally bundled fonts.
   Vite bundles the client entry points and QR library; the removed Business
   form, renderer and template-specific styles are not included.
 
