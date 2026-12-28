@@ -1,5 +1,7 @@
 import "@fontsource/great-vibes/400.css";
-import blossomsUrl from "./assets/wish-blossoms.svg?url";
+import blossomsUrl from "./assets/card-watercolor.svg?url";
+
+const cardPaper = "#faf6f0";
 
 function roundRect(context, x, y, width, height, radius) {
   context.beginPath();
@@ -30,32 +32,38 @@ function linesFor(context, text, maxWidth) {
 }
 
 function drawWish(context, wish) {
-  let lines;
-  for (let size = 144; size >= 48; size -= 2) {
-    context.font = `600 ${size}px "Cormorant Garamond", Georgia, serif`;
-    lines = linesFor(context, wish, 1160);
-    const lineHeight = size * 1.12;
+  for (let size = 208; size >= 28; size -= 4) {
+    context.font = `400 ${size}px "Great Vibes", Georgia, cursive`;
+    const lines = linesFor(context, wish, 1040);
+    const lineHeight = size * 1.2;
     if (lines.length * lineHeight <= 420) {
-      lines.forEach((line, index) => context.fillText(line, 800, 620 + (index - (lines.length - 1) / 2) * lineHeight));
+      lines.forEach((line, index) => context.fillText(line, 800, 690 + (index - (lines.length - 1) / 2) * lineHeight));
       return;
     }
   }
-  const visible = lines.slice(0, 6);
-  while (context.measureText(`${visible[5]}…`).width > 1160) visible[5] = Array.from(visible[5]).slice(0, -1).join("");
-  visible[5] += "…";
-  visible.forEach((line, index) => context.fillText(line, 800, 620 + (index - 2.5) * 54));
+  throw new Error("This greeting is too long to fit on the card. Please shorten it.");
 }
 
-function heart(context, x, y, size) {
+function drawPaperGrain(context, width, height) {
+  const tile = document.createElement("canvas");
+  tile.width = tile.height = 128;
+  const grain = tile.getContext("2d");
+  if (!grain) throw new Error("This browser could not create the card texture.");
+  const pixels = grain.createImageData(tile.width, tile.height);
+  let seed = 193;
+  for (let index = 0; index < pixels.data.length; index += 4) {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    const shade = seed >>> 24;
+    pixels.data[index] = pixels.data[index + 1] = pixels.data[index + 2] = shade;
+    pixels.data[index + 3] = 255;
+  }
+  grain.putImageData(pixels, 0, 0);
+  const pattern = context.createPattern(tile, "repeat");
+  if (!pattern) throw new Error("This browser could not create the card texture.");
   context.save();
-  context.translate(x, y);
-  context.scale(size / 32, size / 32);
-  context.beginPath();
-  context.moveTo(0, 12);
-  context.bezierCurveTo(-31, -8, -9, -29, 0, -12);
-  context.bezierCurveTo(9, -29, 31, -8, 0, 12);
-  context.closePath();
-  context.fill();
+  context.globalAlpha = 0.04;
+  context.fillStyle = pattern;
+  context.fillRect(0, 0, width, height);
   context.restore();
 }
 
@@ -84,7 +92,7 @@ function drawQr(context, qr, left, top, moduleSize) {
     context.fillStyle = ink;
     roundRect(context, x, y, moduleSize * 7, moduleSize * 7, moduleSize * 1.5);
     context.fill();
-    context.fillStyle = "#fffdfb";
+    context.fillStyle = cardPaper;
     roundRect(context, x + moduleSize, y + moduleSize, moduleSize * 5, moduleSize * 5, moduleSize);
     context.fill();
     context.fillStyle = ink;
@@ -133,8 +141,8 @@ export async function makeGiftCard(url, gift, qrCode) {
   const blossoms = new Image();
   blossoms.src = blossomsUrl;
   await Promise.all([
-    document.fonts.load('600 144px "Cormorant Garamond"', gift.wish),
-    document.fonts.load('400 154px "Great Vibes"'),
+    document.fonts.load('600 48px "Cormorant Garamond"'),
+    document.fonts.load('400 208px "Great Vibes"', `For you, with love ${gift.wish || ""}`),
     blossoms.decode()
   ]);
   const canvas = document.createElement("canvas");
@@ -144,88 +152,81 @@ export async function makeGiftCard(url, gift, qrCode) {
   if (!context) throw new Error("This browser could not create the gift image.");
 
   const background = context.createLinearGradient(0, 0, 1600, height);
-  background.addColorStop(0, "#733e50");
-  background.addColorStop(0.5, "#a26a78");
-  background.addColorStop(1, "#663445");
+  background.addColorStop(0, "#6b3a46");
+  background.addColorStop(0.5, "#895662");
+  background.addColorStop(1, "#63333f");
   context.fillStyle = background;
   context.fillRect(0, 0, 1600, height);
   context.save();
   context.shadowColor = "#3e162b55";
   context.shadowBlur = 60;
   context.shadowOffsetY = 18;
-  context.fillStyle = "#fffaf4";
+  context.fillStyle = cardPaper;
   roundRect(context, 64, 64, 1472, height - 128, [620, 620, 24, 24]);
   context.fill();
   context.restore();
-  context.strokeStyle = "#c29a72";
+  drawPaperGrain(context, canvas.width, canvas.height);
+  context.save();
+  roundRect(context, 64, 64, 1472, height - 128, [620, 620, 24, 24]);
+  context.clip();
+  context.shadowColor = "rgba(0, 0, 0, 0.12)";
+  context.shadowBlur = 32;
+  context.shadowOffsetY = 8;
+  context.strokeStyle = "rgba(0, 0, 0, 0.04)";
+  context.lineWidth = 6;
+  roundRect(context, 64, 64, 1472, height - 128, [620, 620, 24, 24]);
+  context.stroke();
+  context.restore();
+  context.strokeStyle = "#c5a059";
   context.lineWidth = 3;
   roundRect(context, 94, 94, 1412, height - 188, [594, 594, 10, 10]);
   context.stroke();
-  context.strokeStyle = "#e2c8b0";
-  context.lineWidth = 1.5;
-  roundRect(context, 108, 108, 1384, height - 216, [580, 580, 8, 8]);
-  context.stroke();
   context.save();
-  context.globalAlpha = 0.8;
-  context.drawImage(blossoms, 0, 5, 550, 550);
+  context.shadowColor = "rgba(91, 56, 55, 0.16)";
+  context.shadowBlur = 16;
+  context.shadowOffsetY = 8;
+  context.drawImage(blossoms, 0, 5, 480, 480);
   context.translate(1600, height);
   context.rotate(Math.PI);
-  context.drawImage(blossoms, 0, 5, 500, 500);
+  context.drawImage(blossoms, 0, 5, 550, 550);
   context.restore();
 
-  const glow = context.createRadialGradient(800, 650, 50, 800, 650, 650);
-  glow.addColorStop(0, "#f3d9d64d");
-  glow.addColorStop(1, "#fffaf400");
-  context.fillStyle = glow;
-  context.fillRect(160, 200, 1280, 850);
   context.textAlign = "center";
   context.textBaseline = "middle";
-  context.fillStyle = "#a57964";
-  context.font = '600 28px "Cormorant Garamond", Georgia, serif';
-  context.letterSpacing = "7px";
-  context.fillText(gift.template === "love" ? "A STORY WORTH CELEBRATING" : "A MOMENT MADE FOR YOU", 800, 205);
-  context.letterSpacing = "0px";
-  context.fillStyle = "#9c5267";
-  context.font = '400 154px "Great Vibes", cursive';
-  context.fillText(gift.template === "love" ? (gift.bond === 1 ? "A bond to cherish" : "A love like ours") : "For you, with love", 800, 320);
+  context.fillStyle = "#a16676";
+  context.font = '400 88px "Great Vibes", cursive';
+  context.fillText("For you, with love", 800, 290);
   context.fillStyle = "#612b40";
   drawWish(context, gift.wish || "A little surprise for you");
-  context.strokeStyle = "#c29a72";
+  context.strokeStyle = "#c5a059";
   context.lineWidth = 2;
   context.beginPath();
-  context.moveTo(570, 920);
-  context.lineTo(740, 920);
-  context.moveTo(860, 920);
-  context.lineTo(1030, 920);
+  context.moveTo(560, 960);
+  context.lineTo(770, 960);
+  context.moveTo(830, 960);
+  context.lineTo(1040, 960);
   context.stroke();
-  context.fillStyle = "#a85d72";
-  heart(context, 800, 920, 48);
+  context.fillStyle = "#c5a059";
+  context.beginPath();
+  context.moveTo(800, 950);
+  context.lineTo(810, 960);
+  context.lineTo(800, 970);
+  context.lineTo(790, 960);
+  context.closePath();
+  context.fill();
 
   const quiet = 4;
-  const maxSize = dense ? 1340 : 840;
+  const maxSize = dense ? 1050 : 600;
   const moduleSize = Math.floor(maxSize / (qr.modules.size + quiet * 2));
   const qrSize = moduleSize * (qr.modules.size + quiet * 2);
   const left = Math.round((1600 - qrSize) / 2);
-  const top = 1040;
-  context.save();
-  context.shadowColor = "#6b303c1a";
-  context.shadowBlur = 55;
-  context.shadowOffsetY = 22;
-  context.fillStyle = "#fffdfb";
-  roundRect(context, left - 28, top - 28, qrSize + 56, qrSize + 56, 32);
-  context.fill();
-  context.restore();
-  context.strokeStyle = "#d4b28b";
-  context.lineWidth = 2;
-  roundRect(context, left - 28, top - 28, qrSize + 56, qrSize + 56, 32);
-  context.stroke();
-  context.fillStyle = "#fffdfb";
-  context.fillRect(left, top, qrSize, qrSize);
+  const top = 1190;
   drawQr(context, qr, left, top, moduleSize);
-  context.fillStyle = "#773b50";
-  context.font = '400 112px "Great Vibes", cursive';
-  context.fillText(gift.template === "love" ? "Our story continues" : "A little closer to my heart",
-    800, top + qrSize + 150);
+  context.fillStyle = "#92697a";
+  context.font = '600 34px "Cormorant Garamond", Georgia, serif';
+  context.letterSpacing = "7px";
+  context.fillText("SCAN TO UNLOCK", 800, top + qrSize + 78);
+  context.letterSpacing = "0px";
   const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
   if (!blob) throw new Error("This browser could not save the gift image.");
   return { canvas, blob };

@@ -115,8 +115,8 @@ is local build and test tooling; it is not deployed.
    The redirect alone is not proof of payment.
 4. After verification, the browser uses the preview's encrypted gift URL.
    The result page displays a PNG with a download icon. Wish and Together receive
-   a floral greeting card with a large greeting, wish or names, and a personal closing line, without
-   small-print taglines. Its burgundy QR has rounded modules and finder frames,
+   a watercolor-style floral greeting card featuring the complete wish or names.
+   Its burgundy QR sits on the cream paper with a small scan prompt, rounded modules and finder frames,
    with a clear four-module quiet zone and no artwork over its data. Longer links
    receive a larger code to preserve readability. Invitation receives a standalone
    black-on-white square QR with a four-module quiet zone for use on invitations.
