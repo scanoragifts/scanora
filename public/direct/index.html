@@ -53,13 +53,12 @@
       <form id="create-form">
         <div class="creator-fields">
           <label>A wish for your love<input name="wish" maxlength="120" required placeholder="e.g. Happy Anniversary Ram &amp; Satya, Happy Birthday Priya"></label>
-          <div class="wedding-names-fields creator-fields" id="wedding-names-fields" hidden>
-            <label><span class="person-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3"/><path d="M5 20c0-3.5 2.5-6 7-6s7 2.5 7 6"/></svg>First name</span><input name="partner2" maxlength="40" autocomplete="off" disabled></label>
-            <label><span class="person-label"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3"/><path d="M5 20c0-3.5 2.5-6 7-6s7 2.5 7 6"/></svg>Second name</span><input name="partner1" maxlength="40" autocomplete="off" disabled></label>
+          <div class="creator-fields" id="together-names-fields" hidden>
+            <label>Names<input name="togetherNames" maxlength="120" autocomplete="off" placeholder="e.g. Ananya, Ravi" disabled></label>
           </div>
           <div class="creator-fields" id="invitation-fields" hidden>
             <label>Occasion<input name="eventName" maxlength="80" autocomplete="off" disabled></label>
-            <label><span>Name(s) <span class="hint">(separate multiple names with commas)</span></span><input name="hosts" maxlength="80" autocomplete="off" placeholder="e.g. Ananya, Ravi Kumar" disabled></label>
+            <label>Names<input name="hosts" maxlength="80" autocomplete="off" placeholder="e.g. Ananya, Ravi Kumar" disabled></label>
           </div>
           <fieldset class="date-fields">
             <legend>Your special date (optional)</legend>

@@ -157,7 +157,7 @@ test("production browser flows render all templates and recover a mocked checkou
           } else if (niche === "wedding") {
             assert.equal(await page.locator('[name="wish"]').isHidden(), true);
             assert.equal(await page.getByLabel("Occasion").isVisible(), true);
-            assert.equal(await page.getByLabel("Name(s)").isVisible(), true);
+            assert.equal(await page.locator('[name="hosts"]').isVisible(), true);
             assert.equal(await page.locator('[name="eventHour"], [name="eventMinute"], [name="eventPeriod"]').count(), 0);
             await page.locator('[name="eventName"]').fill("Birthday party");
             await page.locator('[name="hosts"]').fill("Sam");
@@ -428,8 +428,7 @@ test("production browser flows render all templates and recover a mocked checkou
         await page.waitForURL(`${base}/?t=l`);
         assert.equal(await page.getByLabel("Your special date (optional)").evaluate((input) => input.required), false);
         assert.equal(await page.locator("#create-form").evaluate((form) => form.checkValidity()), false);
-        await page.getByLabel("First name").fill("Sam");
-        await page.getByLabel("Second name").fill("Alex");
+        await page.locator('[name="togetherNames"]').fill("Sam, Alex");
         await page.getByLabel("Your special date (optional)").fill("2020-02-14");
         await page.getByRole("radio", { name: "Yes" }).check();
         await page.locator('[name="letter"]').fill("Our story is my favorite.");
@@ -465,6 +464,9 @@ test("production browser flows render all templates and recover a mocked checkou
         await page.reload();
         await page.locator("#download-gift-card").waitFor({ state: "visible" });
         assert.equal(await giftUrlFor(page), finalUrl);
+        await page.locator("#my-gifts").click();
+        await page.getByRole("heading", { name: "My gifts" }).waitFor();
+        assert.match(await page.locator("#saved-gifts-list").textContent(), /Together: Sam & Alex/);
         await page.goto(finalUrl);
         await page.locator("#gift").waitFor({ state: "visible" });
         assert.equal(await page.locator("#names").textContent(), "Sam & Alex");
@@ -486,7 +488,9 @@ test("production browser flows render all templates and recover a mocked checkou
         const legacy = await page.evaluate(async () => {
           const gift = await window.ScanoraGiftCodec.decode(decodeURIComponent(location.hash.slice(1)));
           delete gift.bond;
-          return window.ScanoraGiftCodec.encode(gift);
+          delete gift.together;
+          delete gift.names;
+          return window.ScanoraGiftCodec.encode({ ...gift, partner2: "Sam", partner1: "Alex" });
         });
         await page.goto(`${base}/g#${legacy}`);
         await page.reload();
@@ -495,31 +499,72 @@ test("production browser flows render all templates and recover a mocked checkou
         await page.locator("#open-letter").click();
         await page.locator("#letter-screen").waitFor({ state: "visible" });
         assert.match(await page.locator("#letter-text").textContent(), /Every moment with you/);
+        const oldBond = await page.evaluate(async () => {
+          const gift = await window.ScanoraGiftCodec.decode(decodeURIComponent(location.hash.slice(1)));
+          return window.ScanoraGiftCodec.encode({ ...gift, bond: 1 });
+        });
+        await page.goto(`${base}/g#${oldBond}`);
+        await page.reload();
+        await page.locator("#gift").waitFor({ state: "visible" });
+        assert.equal(await page.locator("#names").textContent(), "Sam & Alex");
+        assert.equal(await page.locator("#video-opening-title").textContent(), "Sam");
+        assert.equal(await page.locator("#opening-partner").textContent(), "Alex");
+        await page.locator("#open-letter").click();
+        assert.match(await page.locator("#letter-text").textContent(), /the bond we share/);
         assert.deepEqual(errors, []);
       } finally { await context.close(); }
     });
-    await t.test("Together supports same-gender names without a date", async () => {
+    await t.test("Together supports one or more names without a date", async () => {
       const context = await browser.newContext({ reducedMotion: "reduce" });
       await context.route(`${base}/**`, routeBuild());
+      await context.addInitScript(mockResumableCheckout);
+      await context.addInitScript(() => { window.completeCashfreePayments = true; });
+      let orderCount = 0;
+      await context.route(`${base}/api/cashfree-create-order`, (route) =>
+        route.fulfill({ json: { order_id: `sc_${String(++orderCount).repeat(32)}`, payment_session_id: "session_names", mode: "sandbox", amount: 39 } }));
+      await context.route(`${base}/api/cashfree-check-order`, (route) =>
+        route.fulfill({ json: { state: "paid", order_id: route.request().postDataJSON().order_id } }));
       const page = await context.newPage();
       try {
         await page.goto(`${base}/?t=l`);
-        assert.deepEqual(await page.locator("#wedding-names-fields svg").evaluateAll((icons) =>
-          icons.map((icon) => icon.innerHTML)), Array(2).fill(await page.locator("#wedding-names-fields svg").first().innerHTML()));
-        await page.getByLabel("First name").fill("Ravi");
-        await page.getByLabel("Second name").fill("Arjun");
+        assert.equal(await page.locator("#together-names-fields input").count(), 1);
+        assert.equal(await page.locator("#together-names-fields label").textContent(), "Names");
+        assert.equal(await page.locator('[name="togetherNames"]').getAttribute("placeholder"), "e.g. Ananya, Ravi");
+        await page.locator('[name="togetherNames"]').fill(" , , ");
+        await page.locator("#preview-submit").click();
+        assert.match(await page.locator("#form-error").textContent(), /at least one name/);
+        await page.locator('[name="togetherNames"]').fill("  Ravi Kumar  ");
         await page.locator("#preview-submit").click();
         await page.waitForURL(/\/preview/);
-        assert.equal(await page.locator("#names").textContent(), "Ravi & Arjun");
+        assert.equal(await page.locator("#names").textContent(), "Ravi Kumar");
+        assert.equal(await page.locator("#video-opening-title").textContent(), "Ravi Kumar");
+        assert.equal(await page.locator("#opening-partner").isHidden(), true);
         assert.equal(await page.locator(".timer").isHidden(), true);
         assert.equal(await page.locator(".details-grid").isHidden(), true);
-        const url = await page.evaluate(async () => {
-          const gift = JSON.parse(sessionStorage.getItem("scanora-preview-v1"));
-          return window.ScanoraGiftCodec.giftUrl(await window.ScanoraGiftCodec.encode(gift));
-        });
+        await page.locator("#preview-unlock").click();
+        await page.locator("#policy-accept").check();
+        await page.locator("#purchase").click();
+        await page.locator("#download-gift-card").waitFor({ state: "visible" });
+        await page.locator("#my-gifts").click();
+        await page.getByRole("heading", { name: "My gifts" }).waitFor();
+        assert.match(await page.locator("#saved-gifts-list").textContent(), /Together: Ravi Kumar/);
+        await page.getByRole("link", { name: "Create another gift" }).click();
+        await page.getByRole("link", { name: /Together Friends/ }).click();
+        await page.locator('[name="togetherNames"]').fill("  Ravi Kumar,  Arjun  ,  Priya  ");
+        await page.locator("#preview-submit").click();
+        await page.waitForURL(/\/preview/);
+        assert.equal(await page.locator("#names").textContent(), "Ravi Kumar, Arjun & Priya");
+        assert.equal(await page.locator("#video-opening-title").textContent(), "Ravi Kumar");
+        assert.equal(await page.locator("#opening-partner").textContent(), "Arjun, Priya");
+        await page.locator("#preview-unlock").click();
+        await page.locator("#policy-accept").check();
+        await page.locator("#purchase").click();
+        await page.locator("#download-gift-card").waitFor({ state: "visible" });
+        assert.equal(orderCount, 2);
+        const url = await giftUrlFor(page);
         await page.goto(url);
         await page.locator("#names").waitFor({ state: "visible" });
-        assert.equal(await page.locator("#names").textContent(), "Ravi & Arjun");
+        assert.equal(await page.locator("#names").textContent(), "Ravi Kumar, Arjun & Priya");
         assert.equal(await page.locator(".timer").isHidden(), true);
         await page.locator("#open-letter").click();
         assert.match(await page.locator("#letter-text").textContent(), /memories/);
@@ -533,11 +578,13 @@ test("production browser flows render all templates and recover a mocked checkou
         await page.goto(`${base}/?t=w`);
         await page.getByLabel("Occasion").fill("Wedding celebration");
         await page.getByLabel("Event date").fill("2090-02-14");
-        await page.getByLabel("Name(s)").fill(" , , ");
+        assert.equal(await page.locator('[name="hosts"]').locator("..").textContent(), "Names");
+        assert.equal(await page.locator('[name="hosts"]').getAttribute("placeholder"), "e.g. Ananya, Ravi Kumar");
+        await page.locator('[name="hosts"]').fill(" , , ");
         await page.getByLabel("Venue or online link").fill("Example venue");
         await page.locator("#preview-submit").click();
-        assert.match(await page.locator("#form-error").textContent(), /name\(s\)/i);
-        await page.getByLabel("Name(s)").fill("  Ravi Kumar  ,   Arjun  ");
+        assert.match(await page.locator("#form-error").textContent(), /names/i);
+        await page.locator('[name="hosts"]').fill("  Ravi Kumar  ,   Arjun  ");
         await page.getByLabel("Venue or online link").fill("http://meet.example.test/room");
         await page.locator("#preview-submit").click();
         assert.match(await page.locator("#form-error").textContent(), /valid HTTPS/);
@@ -548,6 +595,28 @@ test("production browser flows render all templates and recover a mocked checkou
         assert.equal(await page.locator("#video-opening-title").textContent(), "Wedding celebration");
         assert.equal(await page.locator("#remaining").textContent(), "");
         assert.equal(await page.getByRole("link", { name: "Open online event" }).getAttribute("href"), "https://meet.example.test/room");
+      } finally { await context.close(); }
+    });
+    await t.test("Together restores earlier two-name drafts", async () => {
+      const context = await browser.newContext();
+      await context.route(`${base}/**`, routeBuild());
+      const page = await context.newPage();
+      try {
+        await page.goto(`${base}/?t=l`);
+        await page.evaluate(() => sessionStorage.setItem("scanora-form-state-v2", JSON.stringify({
+          niche: "love", values: { partner2: "Sam", partner1: "Alex", date: "2020-02-14" }
+        })));
+        await page.reload();
+        assert.equal(await page.locator('[name="togetherNames"]').inputValue(), "Sam, Alex");
+        assert.equal(await page.locator('[name="date"]').inputValue(), "2020-02-14");
+        await page.evaluate(() => {
+          sessionStorage.removeItem("scanora-form-state-v2");
+          sessionStorage.setItem("scanora-preview-v1", JSON.stringify({
+            niche: "love", template: "love", bond: 1, partner2: "Ravi", partner1: "Arjun", date: "", letter: ""
+          }));
+        });
+        await page.reload();
+        assert.equal(await page.locator('[name="togetherNames"]').inputValue(), "Ravi, Arjun");
       } finally { await context.close(); }
     });
     await t.test("legacy Love and Wedding links retain their wording", async () => {
@@ -730,7 +799,7 @@ test("production browser flows render all templates and recover a mocked checkou
       try {
         await page.goto(`${base}/?t=w`);
         await page.getByLabel("Occasion").fill("Birthday");
-        await page.getByLabel("Name(s)").fill("Sam");
+        await page.locator('[name="hosts"]').fill("Sam");
         await page.getByLabel("Event date").fill("2090-02-14");
         await page.getByLabel("Venue or online link").fill("Example venue");
         await page.locator("#preview-submit").click();

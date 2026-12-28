@@ -191,10 +191,11 @@ function revealCelebration(motion, gift, initialLetter) {
   const wedding = gift.template === "wedding";
   const invitation = wedding && gift.invitation === 1;
   const romantic = wedding || gift.template === "love";
-  const name = invitation ? gift.eventName : romantic ? gift.partner2 : gift.wish;
+  const together = gift.template === "love" && gift.together === 1;
+  const name = invitation ? gift.eventName : together ? gift.names[0] : romantic ? gift.partner2 : gift.wish;
   title.textContent = name;
-  partner.textContent = invitation ? gift.hosts : romantic ? gift.partner1 : "";
-  partner.hidden = !romantic;
+  partner.textContent = invitation ? gift.hosts : together ? gift.names.slice(1).join(", ") : romantic ? gift.partner1 : "";
+  partner.hidden = !romantic || (together && gift.names.length === 1);
   el("opening-tagline").textContent = invitation ? "You're invited to celebrate." : gift.bond === 1 ? "A bond worth celebrating." : romantic ? "Two hearts. One beautiful story." : "The world is brighter because of you.";
   opening.classList.toggle("wedding-opening-video", romantic);
   opening.classList.toggle("wish-opening-video", !romantic);
@@ -332,7 +333,12 @@ async function display(gift, preview) {
   const isInvitation = isWedding && gift.invitation === 1;
   const isLove = gift.template === "love";
   const isBond = isLove && gift.bond === 1;
-  if (isLove && (!gift.partner1?.trim() || !gift.partner2?.trim() || (!isBond && !gift.date))) {
+  const isTogether = isLove && gift.together === 1;
+  if (isTogether && (!Array.isArray(gift.names) || !gift.names.length ||
+      gift.names.some((name) => typeof name !== "string" || !name.trim()) || !gift.wish?.trim())) {
+    throw new Error("This Together gift is missing its names.");
+  }
+  if (isLove && !isTogether && (!gift.partner1?.trim() || !gift.partner2?.trim() || (!isBond && !gift.date))) {
     throw new Error("This Together gift is missing required details.");
   }
   if (isInvitation && (!gift.eventName?.trim() || !gift.hosts?.trim() || !gift.date || !gift.venue?.trim())) {
@@ -343,7 +349,7 @@ async function display(gift, preview) {
   document.body.classList.toggle("love-gift", isLove);
   const start = hasDate ? calendar.startTimestamp(gift.date, isWedding ? gift.time || null : null, timezone) : null;
   document.querySelectorAll(".timer-label, .timer, .details-grid").forEach((element) => { element.hidden = !hasDate; });
-  const displayName = (isInvitation ? gift.hosts : isWedding || isLove ? `${gift.partner2} & ${gift.partner1}` : "") ||
+  const displayName = (isInvitation ? gift.hosts : isTogether ? gift.wish : isWedding || isLove ? `${gift.partner2} & ${gift.partner1}` : "") ||
     gift.name || gift.names?.join(" & ") || [gift.recipient, gift.sender].filter(Boolean).join(" & ");
   if (displayName) {
     el("names").textContent = displayName;

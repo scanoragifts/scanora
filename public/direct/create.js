@@ -16,7 +16,7 @@ const newGiftKey = "scanora-new-gift-v1";
 const shopRefKey = "scanora-shop-ref-v1";
 const fieldShell = form.querySelector(".creator-fields");
 const wishLabel = form.elements.wish.closest("label");
-const weddingNamesFields = document.getElementById("wedding-names-fields");
+const togetherNamesFields = document.getElementById("together-names-fields");
 const invitationFields = document.getElementById("invitation-fields");
 const dateFields = form.querySelector(".date-fields");
 const letterChoice = form.querySelector(".letter-choice");
@@ -138,8 +138,8 @@ function updateNiche() {
   specialFields.hidden = niche !== "wedding";
   wishLabel.hidden = niche !== "gift";
   form.elements.wish.disabled = niche !== "gift";
-  weddingNamesFields.hidden = !hasNames;
-  weddingNamesFields.querySelectorAll("input").forEach((input) => {
+  togetherNamesFields.hidden = !hasNames;
+  togetherNamesFields.querySelectorAll("input").forEach((input) => {
     input.disabled = !hasNames;
     input.required = hasNames;
   });
@@ -249,6 +249,9 @@ function loadCashfree() {
     document.head.appendChild(script);
   });
 }
+function parseNames(value) {
+  return (value || "").split(",").map((name) => name.trim()).filter(Boolean);
+}
 function details() {
   const values = Object.fromEntries(new FormData(form));
   const niche = nicheSelect.value;
@@ -263,19 +266,18 @@ function details() {
     };
   }
   if (niche === "love") {
-    if (!values.partner1?.trim() || !values.partner2?.trim()) {
-      throw new Error("Please enter both names.");
-    }
+    const names = parseNames(values.togetherNames);
+    if (!names.length) throw new Error("Please enter at least one name.");
+    const wish = names.length > 1 ? `${names.slice(0, -1).join(", ")} & ${names.at(-1)}` : names[0];
     return {
-      v: 2, niche, template: "love", bond: 1, partner1: values.partner1.trim(), partner2: values.partner2.trim(),
-      wish: `${values.partner2.trim()} & ${values.partner1.trim()}`, date,
+      v: 2, niche, template: "love", bond: 1, together: 1, names, wish, date,
       letter: values.letter?.trim() || "", occasion: "anniversary"
     };
   }
   if (niche === "wedding") {
-    const hosts = (values.hosts || "").split(",").map((name) => name.trim()).filter(Boolean).join(", ");
+    const hosts = parseNames(values.hosts).join(", ");
     if (!values.eventName?.trim() || !hosts || !values.venue?.trim()) {
-      throw new Error("Please complete the occasion, name(s), date and venue or online link.");
+      throw new Error("Please complete the occasion, names, date and venue or online link.");
     }
     if (/^[a-z][a-z0-9+.-]*:\/\//i.test(values.venue.trim())) {
       let onlineUrl;
@@ -350,8 +352,8 @@ function restoreForm() {
       form.elements.date.value = gift.date || "";
       form.elements.letter.value = gift.letter || "";
       if (gift.niche === "love") {
-        form.elements.partner1.value = gift.partner1 || "";
-        form.elements.partner2.value = gift.partner2 || "";
+        form.elements.togetherNames.value = gift.together === 1 && Array.isArray(gift.names)
+          ? gift.names.join(", ") : [gift.partner2, gift.partner1].filter(Boolean).join(", ");
       } else if (gift.niche === "wedding") {
         form.elements.eventName.value = gift.eventName || "Wedding";
         form.elements.hosts.value = gift.hosts || [gift.partner2, gift.partner1].filter(Boolean).join(" & ");
@@ -391,6 +393,9 @@ function restoreForm() {
           errorNode.textContent = "Please enter your saved date again.";
         }
       }
+    }
+    if (savedNiche === "love" && !state.values?.togetherNames && (state.values?.partner1 || state.values?.partner2)) {
+      form.elements.togetherNames.value = [state.values.partner2, state.values.partner1].filter(Boolean).join(", ");
     }
     if (savedNiche === "wedding" && (state.values?.partner1 || state.values?.partner2)) {
       if (!state.values.eventName) form.elements.eventName.value = "Wedding";
@@ -482,7 +487,7 @@ async function showResult(url, { paymentId = "", order = null, restore = false }
     }
   }
   await renderGiftCard(giftUrl, {
-    ...gift, wish: isWish || gift.invitation === 1 ? gift.wish : `${gift.partner2} & ${gift.partner1}`
+    ...gift, wish: isWish || gift.invitation === 1 || gift.together === 1 ? gift.wish : `${gift.partner2} & ${gift.partner1}`
   }, revision).catch((error) => {
     console.error("Could not generate the share image:", error);
     if (revision !== giftCardRevision) return;
@@ -762,7 +767,7 @@ async function showSavedGifts() {
       const row = document.createElement("div");
       row.className = "saved-gift";
       const label = document.createElement("span");
-      const name = gift.template === "gift" ? gift.wish : gift.invitation === 1 ? gift.eventName :
+      const name = gift.template === "gift" || gift.together === 1 ? gift.wish : gift.invitation === 1 ? gift.eventName :
         [gift.partner2, gift.partner1].filter(Boolean).join(" & ");
       const type = gift.template === "wedding" && gift.invitation !== 1 ? "Wedding" :
         { gift: "Wish", love: "Together", wedding: "Invitation" }[gift.template] || "Gift";

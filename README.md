@@ -20,7 +20,7 @@ header after the opening.
 If playback fails, viewers can retry or continue;
 reduced-motion preferences show the final illustration immediately.
 After the opening, each template shows a larger, centered teddy image with clear
-margins; the wish message is not repeated on the keepsake. Together shows two names;
+margins; the wish message is not repeated on the keepsake. Together shows the names;
 Invitation shows the occasion on the opening screen and the names on the keepsake.
 Invitation retains its countdown and venue instead of
 heartbeats. Longer content grows naturally. The letter and messenger bird use a
@@ -155,7 +155,8 @@ template chooser, old Business links show an unavailable message, and
 Cashfree payment endpoints accept `gift` (Wish), `love` (Together), and `wedding` (Invitation).
 Removed-template drafts and previews are not restored as Wish pages.
 
-Together collects two names, an optional special date and an optional letter. When
+Together collects one or more names, an optional special date and an optional letter. Separate
+multiple names with commas. When
 a date is supplied, its timer, recurring-date section and one-heart heartbeat
 estimate use that date. Existing Love and Bond links retain their wording.
 
