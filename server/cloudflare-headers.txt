@@ -16,3 +16,6 @@
 /fonts/v5.3.0/*
   ! Cache-Control
   Cache-Control: public, max-age=31536000, immutable
+
+/ramvanumu*
+  X-Robots-Tag: noindex, nofollow, noarchive

@@ -34,10 +34,10 @@ const pages = {
   "/pricing": {
     title: "A thoughtful page, transparent pricing.",
     label: "Pricing",
-    content: `<p class="policy-price">&#8377;39 / &#8377;99 <span>INR, total per page</span></p>
+    content: `<p class="policy-price">&#8377;49 / &#8377;99 <span>INR, total per page</span></p>
       <p class="policy-lead">One-time payment. Applicable taxes included. No subscription, renewal charge or delivery fee.</p>
       <h2>Included in your purchase</h2>
-      <ul><li>A personalised Wish or Together keepsake for &#8377;39.</li>
+      <ul><li>A personalised Wish or Together keepsake for &#8377;49.</li>
       <li>An Invitation page with a venue or online link for &#8377;99.</li>
       <li>A personalised greeting card for Wish or Together, or a standalone Invitation QR code, when the link fits.</li>
       <li>Access to payment recovery on the original browser while its saved recovery information remains available.</li></ul>
@@ -47,7 +47,7 @@ const pages = {
       <p>The heartbeat figure assumes 72 beats per minute for one heart; it is not measured or medically accurate. Timers depend on the date you enter and your device clock. See our <a href="/terms#estimates">calculation disclosures</a>.</p>
       <p>There is no fixed expiry on issued gift links, but we do not promise lifetime or uninterrupted hosting. The gift is viewed online. Save your link and read the <a href="/delivery">delivery and access details</a>.</p>
       <h2>Payments and refunds</h2>
-      <p>Payments are processed through Cashfree using UPI options offered at checkout. Wish and Together cost &#8377;39 each; Invitation costs &#8377;99. No extra Scanora fee is added at checkout. Any independently imposed bank or currency-conversion charge is outside our control.</p>
+      <p>Payments are processed through Cashfree using UPI options offered at checkout. Wish and Together cost &#8377;49 each; Invitation costs &#8377;99. No extra Scanora fee is added at checkout. Any independently imposed bank or currency-conversion charge is outside our control.</p>
       <p>Confirmed duplicate charges and gifts we cannot deliver or fix are eligible for a refund. Change-of-mind refunds after successful personalised delivery are generally not offered, without affecting applicable consumer rights. Read the <a href="/refunds">full cancellation and refund policy</a>.</p>
       <p>For billing or receipt assistance, <a href="/contact">contact Scanora</a> with your order or payment reference.</p>
       <a class="primary" href="/">Create a free preview</a>`
@@ -86,7 +86,7 @@ const pages = {
     content: `<p class="policy-lead">These terms govern the Scanora website and digital gifts sold by Ram Vanumu, India. Please read them with our <a href="/privacy">Privacy Policy</a>, <a href="/refunds">Refund Policy</a> and <a href="/delivery">Digital Delivery Policy</a>.</p>
       <h2>1. Eligibility and your order</h2>
       <p>Purchasers must be at least 18 and legally able to enter a contract. You must provide accurate information and have permission to use any personal information or content included in a gift. You accept these terms at checkout before creating a payment order.</p>
-      <p>A purchase is for one personalised digital page: Wish and Together cost &#8377;39 each, and Invitation costs &#8377;99. There is no physical product, subscription or automatic renewal. See <a href="/pricing">current pricing</a>. Future price changes do not alter an already paid order.</p>
+      <p>A purchase is for one personalised digital page: Wish and Together cost &#8377;49 each, and Invitation costs &#8377;99. There is no physical product, subscription or automatic renewal. See <a href="/pricing">current pricing</a>. Future price changes do not alter an already paid order.</p>
       <h2>2. Personalisation and previews</h2>
       <p>Review names, spelling, dates, venue, message, links and preview before paying. Wish keepsakes include a default message when no personal letter is selected. An issued page is not automatically editable after payment. Contact support about mistakes; defects caused by Scanora remain subject to our refund policy and applicable consumer rights.</p>
       <p>Fonts, animations and layout may vary with device, browser, accessibility preferences and screen size. Reduced-motion settings may remove animation. Appearance differences alone are not a promise of exact pixel matching across devices.</p>

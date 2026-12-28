@@ -43,11 +43,20 @@ for (const [value, label] of nicheChoices) {
 fieldShell.prepend(nicheSelectLabel);
 const params = new URLSearchParams(location.search);
 const templateCodes = new Map([["u", "gift"], ["l", "love"], ["w", "wedding"]]);
+const adminMode = location.pathname === "/ramvanumu";
+const creatorPath = adminMode ? "/ramvanumu" : "/";
+const previewPath = adminMode ? "/ramvanumu/preview" : "/preview";
 const templateCode = params.get("t");
 const fixedNiche = templateCodes.get(templateCode);
 const viewingGifts = params.get("view") === "gifts";
 let newGift = false;
 let showingSavedGift = false;
+if (adminMode) {
+  document.querySelector(".brand").href = creatorPath;
+  document.getElementById("create-another").href = `${creatorPath}?new=1`;
+  document.getElementById("my-gifts").href = `${creatorPath}?view=gifts`;
+  document.querySelector('#saved-gifts a[href="/?new=1"]').href = `${creatorPath}?new=1`;
+}
 document.getElementById("template-chooser").hidden = Boolean(fixedNiche);
 document.getElementById("personalisation").hidden = !fixedNiche;
 document.querySelectorAll("[data-template-code]").forEach((link) => {
@@ -179,7 +188,8 @@ function updateNiche() {
   }
   price = templatePrices[niche];
   purchase.textContent = `Pay ₹${price} & unlock ${niche === "wedding" ? "page" : "gift"}`;
-  document.getElementById("price-hint").firstChild.nodeValue = `Free preview. ₹${price} one-time. `;
+  document.getElementById("price-hint").firstChild.nodeValue = adminMode
+    ? "Create this gift for free. " : `Free preview. ₹${price} one-time. `;
   invalidatePreview();
 }
 function apiError(data, fallback) {
@@ -836,7 +846,7 @@ async function start() {
     try {
       sessionStorage.setItem(newGiftKey, "1");
       for (const key of [formStateKey, previewKey, previewTokenKey]) sessionStorage.removeItem(key);
-      history.replaceState(null, "", "/");
+      history.replaceState(null, "", creatorPath);
     } catch (error) {
       console.error("Could not start a new gift:", error);
       errorNode.textContent = "This browser could not start a fresh gift. Please enable browser storage.";
@@ -851,13 +861,13 @@ async function start() {
   }
   if (fixedNiche) restoreForm();
   if (fixedNiche) {
-    document.querySelector('#checkout a[href="/preview"]').href = `/preview?t=${templateCode}`;
-    document.querySelector('#checkout a[href="/"]').href = `/?t=${templateCode}`;
+    document.querySelector('#checkout a[href="/preview"]').href = `${previewPath}?t=${templateCode}`;
+    document.querySelector('#checkout a[href="/"]').href = `${creatorPath}?t=${templateCode}`;
   }
   window.addEventListener("hashchange", showCheckout);
   await restoreUnlocked();
   await showSavedGifts();
-  await restorePendingPayment();
+  if (!adminMode) await restorePendingPayment();
   const sessionPreview = await collectPreviewTokenFromSession();
   if (sessionPreview && fixedNiche && sessionPreview.niche === fixedNiche) {
     const token = sessionStorage.getItem(previewTokenKey);
@@ -876,8 +886,17 @@ async function start() {
       }
     }
   }
-  showCheckout();
-  await checkPaymentAutomatically();
+  if (adminMode && location.hash === "#unlock" && previewed && previewed.niche === fixedNiche) {
+    const saved = await showResult(window.ScanoraGiftCodec.giftUrl(previewed.token));
+    if (saved) {
+      removeStored(newGiftKey, ["sessionStorage"]);
+      newGift = false;
+    }
+    history.replaceState(null, "", `${creatorPath}?t=${templateCode}`);
+  } else {
+    showCheckout();
+  }
+  if (!adminMode) await checkPaymentAutomatically();
 }
 form.addEventListener("input", () => {
   updateLetterChoice();
@@ -903,7 +922,7 @@ form.addEventListener("submit", async (event) => {
     persistForm();
     previewed = { ...gift, token };
     purchase.hidden = false;
-    location.href = fixedNiche ? `/preview?t=${templateCode}` : "/preview";
+    location.href = fixedNiche ? `${previewPath}?t=${templateCode}` : previewPath;
   } catch (error) { errorNode.textContent = error.message; }
 });
 purchase.addEventListener("click", async () => {
@@ -978,9 +997,9 @@ purchase.addEventListener("click", async () => {
     showCheckout();
   }
 });
-window.addEventListener("online", () => { void checkPaymentAutomatically(); });
+window.addEventListener("online", () => { if (!adminMode) void checkPaymentAutomatically(); });
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible") void checkPaymentAutomatically();
+  if (!adminMode && document.visibilityState === "visible") void checkPaymentAutomatically();
 });
 nicheSelect.addEventListener("change", () => {
   updateNicheFromState();

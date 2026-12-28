@@ -1,7 +1,7 @@
 # Scanora
 
 Scanora is a static-first digital gift creator offering Wish and Together keepsakes
-and Invitations. Wish and Together cost ₹39 each; Invitation costs ₹99, as one-time payments.
+and Invitations. Wish and Together cost ₹49 each; Invitation costs ₹99, as one-time payments.
 
 Responsive templates retain the six-unit timer in one row and the transparent
 floating preview action. Couple names wrap within the available width.
@@ -100,6 +100,11 @@ and response headers; they do not run as an application server. `node_modules/`
 is local build and test tooling; it is not deployed.
 
 ## Customer and payment flow
+
+The unlinked `/ramvanumu` creator skips checkout for all templates. It is not
+authenticated: anyone who learns the URL can use it to create free gifts.
+Gift history remains local to the browser. Do not treat the URL or noindex header
+as access control; use authentication if free creation must be restricted.
 
 1. The visitor selects a template, enters details, and previews it for free.
    The form draft and optional `?ref=SHOP101` referral are kept in

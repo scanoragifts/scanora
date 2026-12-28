@@ -32,6 +32,8 @@ test("Pages build emits styled policy pages and proxies gift routes without HTML
     assert.equal(destination, "/gift");
     assert.ok(existsSync(path.join(output, `${destination.slice(1)}.html`)));
   }
+  assert.deepEqual(redirects.find(([source]) => source === "/ramvanumu"), ["/ramvanumu", "/", "200"]);
+  assert.deepEqual(redirects.find(([source]) => source === "/ramvanumu/preview"), ["/ramvanumu/preview", "/gift", "200"]);
   const routes = JSON.parse(readFileSync(path.join(output, "_routes.json"), "utf8"));
   assert.deepEqual(routes.include, ["/api/*"]);
   for (const route of pageRoutes) {
@@ -41,7 +43,7 @@ test("Pages build emits styled policy pages and proxies gift routes without HTML
     }
     for (const route of ["pricing", "terms"]) {
       const html = readFileSync(path.join(output, `${route}.html`), "utf8");
-      assert.match(html, /&#8377;39/);
+      assert.match(html, /&#8377;49/);
       assert.match(html, /&#8377;99/);
       assert.doesNotMatch(html, /&#8377;1(?:\s|<|\.)/);
     }

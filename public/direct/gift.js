@@ -6,6 +6,8 @@ const previewTokenKey = "scanora-preview-token-v2";
 const previewStorageKey = "scanora-preview-v1";
 const unlockedStorageKey = "scanora-unlocked-v2";
 const newGiftKey = "scanora-new-gift-v1";
+const adminPreview = location.pathname === "/ramvanumu/preview";
+const isPreview = location.pathname === "/preview" || adminPreview;
 let interval;
 let activePreviewGift;
 let originalPreviewAction;
@@ -144,7 +146,7 @@ function setPreviewRecovery(saved) {
   banner.setAttribute("aria-label", "Your page is already unlocked");
 }
 async function refreshPreviewRecovery() {
-  if (location.pathname !== "/preview" || !activePreviewGift) return;
+  if (!isPreview || !activePreviewGift || adminPreview) return;
   setPreviewRecovery(await findUnlockedForPreview(activePreviewGift));
 }
 function showWedding(gift) {
@@ -360,7 +362,8 @@ async function display(gift, preview) {
   if (isLove) el("keepsake").setAttribute("aria-label", isBond ? "Your special bond" : "Your love story");
   if (isWedding) showWedding(gift);
   el("heartbeats").title = "Estimated at 72 beats per minute for one heart. Not a medical measurement.";
-  (originalPreviewAction || el("preview-unlock")).querySelector("strong").textContent = `Pay ₹${templatePrices[gift.template]} & unlock`;
+  (originalPreviewAction || el("preview-unlock")).querySelector("strong").textContent = adminPreview
+    ? "Create gift" : `Pay ₹${templatePrices[gift.template]} & unlock`;
   el("preview-banner").hidden = !preview;
   document.body.classList.toggle("gift-preview", preview);
   function tick() {
@@ -586,18 +589,19 @@ async function display(gift, preview) {
   });
 }
 async function start() {
-  const preview = location.pathname === "/preview";
+  const preview = isPreview;
   let gift;
   if (preview) {
     const templateCode = new URLSearchParams(location.search).get("t");
     if (["u", "l", "w"].includes(templateCode)) {
-      el("preview-unlock").href = `/?t=${templateCode}#purchase`;
+      el("preview-unlock").href = adminPreview
+        ? `/ramvanumu?t=${templateCode}#unlock` : `/?t=${templateCode}#purchase`;
     }
     const data = window.sessionStorage.getItem(previewStorageKey);
     if (!data) throw new Error("No preview found. Return to the form to create your gift.");
     gift = JSON.parse(data);
     activePreviewGift = gift;
-    setPreviewRecovery(await findUnlockedForPreview(gift));
+    if (!adminPreview) setPreviewRecovery(await findUnlockedForPreview(gift));
   } else {
     const token = new URLSearchParams(location.search).get("g") || decodeURIComponent(location.hash.slice(1));
     if (!token) throw new Error("This gift link is incomplete.");

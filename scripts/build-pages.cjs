@@ -45,6 +45,10 @@ const routes = {
 fs.writeFileSync(path.join(output, "_routes.json"), `${JSON.stringify(routes, null, 2)}\n`);
 
 const redirects = [
+  "/ramvanumu / 200",
+  "/ramvanumu/preview /gift 200",
+  "/ramvanumu/ /ramvanumu 301",
+  "/ramvanumu/preview/ /ramvanumu/preview 301",
   "/g /gift 200",
   "/preview /gift 200",
   "/g/ /g 301",

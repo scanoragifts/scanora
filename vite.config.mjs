@@ -58,7 +58,24 @@ function pagesDevMiddleware(env) {
           return;
         }
 
-        if (["/g", "/g/", "/preview", "/preview/"].includes(url.pathname)) {
+        if (url.pathname === "/ramvanumu/") {
+          res.statusCode = 301;
+          res.setHeader("Location", `/ramvanumu${url.search}`);
+          res.end();
+          return;
+        }
+        if (url.pathname === "/ramvanumu/preview/") {
+          res.statusCode = 301;
+          res.setHeader("Location", `/ramvanumu/preview${url.search}`);
+          res.end();
+          return;
+        }
+        if (url.pathname === "/ramvanumu") {
+          req.url = `/index.html${url.search}`;
+          next();
+          return;
+        }
+        if (["/g", "/g/", "/preview", "/preview/", "/ramvanumu/preview"].includes(url.pathname)) {
           req.url = `/gift.html${url.search}`;
           next();
           return;

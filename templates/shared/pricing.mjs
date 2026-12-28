@@ -1,1 +1,1 @@
-export const templatePrices = Object.freeze({ gift: 39, love: 39, wedding: 99 });
+export const templatePrices = Object.freeze({ gift: 49, love: 49, wedding: 99 });

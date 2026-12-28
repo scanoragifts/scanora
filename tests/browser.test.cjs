@@ -130,7 +130,7 @@ test("production browser flows render all templates and recover a mocked checkou
           orderRequests.push(route.request().postDataJSON());
           await route.fulfill({ json: {
             order_id: `sc_${"a".repeat(32)}`, payment_session_id: "session_test", mode: "sandbox",
-            amount: route.request().postDataJSON().templateType === "wedding" ? 99 : 39
+            amount: route.request().postDataJSON().templateType === "wedding" ? 99 : 49
           } });
         });
         await context.route(`${base}/api/cashfree-check-order`, async (route) => {
@@ -288,14 +288,14 @@ test("production browser flows render all templates and recover a mocked checkou
             assert.equal(await page.locator("#video-opening").isVisible(), true);
           }
 
-          assert.match(await page.locator("#preview-unlock").textContent(), new RegExp(`₹${niche === "wedding" ? 99 : 39}\\s`));
+          assert.match(await page.locator("#preview-unlock").textContent(), new RegExp(`₹${niche === "wedding" ? 99 : 49}\\s`));
           const buttonPosition = await page.locator("#preview-unlock").evaluate((button) => button.getBoundingClientRect().right);
           assert.ok(Math.abs(buttonPosition - await page.evaluate(() => innerWidth)) < 2, "pay button stays at the side");
           if (niche === "gift") assert.match(await page.locator(".reveal-label").textContent(), /Tap to read your letter/);
           await page.locator("#preview-unlock").click();
           await page.waitForURL(`${base}/${code ? `?t=${code}` : ""}#purchase`);
           await page.locator("#checkout").waitFor({ state: "visible" });
-          assert.match(await page.locator("#purchase").textContent(), new RegExp(`₹${niche === "wedding" ? 99 : 39}\\s`));
+          assert.match(await page.locator("#purchase").textContent(), new RegExp(`₹${niche === "wedding" ? 99 : 49}\\s`));
           assert.equal(await page.locator("#consent-dialog").count(), 0);
           assert.equal(await page.locator("#policy-accept").isChecked(), false);
           await page.locator("#policy-accept").evaluate((checkbox) => {
@@ -396,7 +396,7 @@ test("production browser flows render all templates and recover a mocked checkou
           await page.locator("#personalisation").waitFor({ state: "visible" });
           assert.equal(await page.getByText("We'll include a letter for you").count(), 0);
           assert.equal(await page.getByText("Add a date to include a timer", { exact: false }).count(), 0);
-          assert.equal(await page.locator("#price-hint").textContent(), `Free preview. ₹${code === "w" ? 99 : 39} one-time. Privacy`);
+          assert.equal(await page.locator("#price-hint").textContent(), `Free preview. ₹${code === "w" ? 99 : 49} one-time. Privacy`);
           assert.equal(await page.locator("#price-hint a").getAttribute("href"), "/privacy");
           if (code === "u") {
             for (const width of [320, 1280]) {
@@ -423,7 +423,7 @@ test("production browser flows render all templates and recover a mocked checkou
       await context.route(`${base}/api/cashfree-create-order`, async (route) => {
         orders.push(route.request().postDataJSON());
         await route.fulfill({ json: {
-          order_id: `sc_${"b".repeat(32)}`, payment_session_id: "session_love", mode: "sandbox", amount: 39
+          order_id: `sc_${"b".repeat(32)}`, payment_session_id: "session_love", mode: "sandbox", amount: 49
         } });
       });
       await context.route(`${base}/api/cashfree-check-order`, async (route) => {
@@ -462,10 +462,10 @@ test("production browser flows render all templates and recover a mocked checkou
         await page.locator("#letter-screen").waitFor({ state: "visible" });
         assert.equal(await page.locator("#letter-text").textContent(), "Our story is my favorite.");
         await page.goBack();
-        assert.match(await page.locator("#preview-unlock").textContent(), /₹39\s/);
+        assert.match(await page.locator("#preview-unlock").textContent(), /₹49\s/);
         await page.locator("#preview-unlock").click();
         await page.waitForURL(`${base}/?t=l#purchase`);
-        assert.match(await page.locator("#purchase").textContent(), /₹39\s/);
+        assert.match(await page.locator("#purchase").textContent(), /₹49\s/);
         await page.locator("#policy-accept").check();
         await page.locator("#purchase").click();
         await page.locator("#download-gift-card").waitFor({ state: "visible" });
@@ -525,6 +525,83 @@ test("production browser flows render all templates and recover a mocked checkou
         assert.deepEqual(errors, []);
       } finally { await context.close(); }
     });
+    await t.test("unlinked creator makes multiple gifts without checkout and leaves customer checkout intact", { timeout: 60000 }, async () => {
+      const context = await browser.newContext({ reducedMotion: "reduce" });
+      await context.route(`${base}/**`, routeBuild());
+      const page = await context.newPage();
+      const paymentRequests = [];
+      page.on("request", (request) => {
+        if (new URL(request.url()).pathname.startsWith("/api/")) paymentRequests.push(request.url());
+      });
+      try {
+        await page.goto(`${base}/`);
+        assert.equal(await page.locator('a[href*="ramvanumu"]').count(), 0);
+        await page.evaluate(() => localStorage.setItem("scanora-payment-recovery-v1",
+          JSON.stringify({ orderId: "pending", giftToken: "saved", template: "gift" })));
+        await page.goto(`${base}/ramvanumu`);
+        const gifts = [
+          { label: /Wish Birthdays/, type: "gift", wish: "Happy birthday!" },
+          { label: /Wish Birthdays/, type: "gift", wish: "Happy birthday!" },
+          { label: /Together Friends/, type: "love", wish: "Ravi & Priya" },
+          { label: /Invitation Weddings/, type: "wedding", wish: "Anniversary" }
+        ];
+        const urls = [];
+        for (const [index, gift] of gifts.entries()) {
+          if (index) {
+            await page.locator("#create-another").click();
+            await page.waitForURL(`${base}/ramvanumu`);
+          }
+          await page.getByRole("link", { name: gift.label }).click();
+          if (gift.type === "gift") await page.locator('[name="wish"]').fill(gift.wish);
+          if (gift.type === "love") await page.locator('[name="togetherNames"]').fill("Ravi, Priya");
+          if (gift.type === "wedding") {
+            await page.getByLabel("Occasion").fill(gift.wish);
+            await page.locator('[name="hosts"]').fill("Ravi, Priya");
+            await page.getByLabel("Event date").fill("2090-02-14");
+            await page.getByLabel("Venue or online link").fill("Example venue");
+          }
+          await page.locator("#preview-submit").click();
+          await page.waitForURL(/\/ramvanumu\/preview\?t=/);
+          assert.match(await page.locator("#preview-unlock").textContent(), /Create gift/);
+          await page.locator("#preview-unlock").click();
+          await page.locator("#download-gift-card").waitFor({ state: "visible", timeout: 10000 });
+          assert.equal(await page.locator("#checkout").isHidden(), true);
+          const saved = await page.evaluate(async () => {
+            const saved = JSON.parse(localStorage.getItem("scanora-unlocked-v2"));
+            const gift = await window.ScanoraGiftCodec.decode(decodeURIComponent(new URL(saved.url).hash.slice(1)));
+            return { url: saved.url, paymentId: saved.paymentId, order: saved.order, gift };
+          });
+          assert.equal(saved.gift.template, gift.type);
+          assert.equal(saved.gift.wish, gift.wish);
+          assert.equal(saved.paymentId, "");
+          assert.equal(saved.order, null);
+          urls.push(saved.url);
+        }
+        assert.notEqual(urls[0], urls[1], "repeated gifts must get their own link");
+        assert.deepEqual(paymentRequests, []);
+        assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("scanora-payment-recovery-v1")).orderId), "pending");
+        await page.locator("#my-gifts").click();
+        await page.getByRole("heading", { name: "My gifts" }).waitFor();
+        assert.equal(await page.getByRole("button", { name: "View image" }).count(), 4);
+        await page.getByRole("button", { name: "View image" }).first().click();
+        await page.locator("#download-gift-card").waitFor({ state: "visible", timeout: 10000 });
+        await page.goto(urls[2]);
+        await page.locator("#gift").waitFor({ state: "visible" });
+        assert.equal(await page.locator("#names").textContent(), "Ravi & Priya");
+        await page.evaluate(() => localStorage.removeItem("scanora-payment-recovery-v1"));
+        await page.goto(`${base}/?new=1`);
+        await page.getByRole("link", { name: /Wish Birthdays/ }).click();
+        await page.locator('[name="wish"]').fill("Customer wish");
+        await page.locator("#preview-submit").click();
+        await page.waitForURL(`${base}/preview?t=u`);
+        assert.match(await page.locator("#preview-unlock").textContent(), /Pay ₹49/);
+        await page.locator("#preview-unlock").click();
+        await page.locator("#purchase").waitFor({ state: "visible" });
+        assert.equal(await page.locator("#policy-accept").isChecked(), false);
+        assert.match(await page.locator("#purchase").textContent(), /Pay ₹49/);
+        assert.deepEqual(paymentRequests, []);
+      } finally { await context.close(); }
+    });
     await t.test("Together supports one or more names without a date", async () => {
       const context = await browser.newContext({ reducedMotion: "reduce" });
       await context.route(`${base}/**`, routeBuild());
@@ -533,7 +610,7 @@ test("production browser flows render all templates and recover a mocked checkou
       await context.addInitScript(() => { window.completeCashfreePayments = true; });
       let orderCount = 0;
       await context.route(`${base}/api/cashfree-create-order`, (route) =>
-        route.fulfill({ json: { order_id: `sc_${String(++orderCount).repeat(32)}`, payment_session_id: "session_names", mode: "sandbox", amount: 39 } }));
+        route.fulfill({ json: { order_id: `sc_${String(++orderCount).repeat(32)}`, payment_session_id: "session_names", mode: "sandbox", amount: 49 } }));
       await context.route(`${base}/api/cashfree-check-order`, (route) =>
         route.fulfill({ json: { state: "paid", order_id: route.request().postDataJSON().order_id } }));
       const page = await context.newPage();
@@ -679,7 +756,7 @@ test("production browser flows render all templates and recover a mocked checkou
       await context.route(`${base}/api/cashfree-create-order`, async (route) => {
         const id = `sc_${String(orders.length + 1).repeat(32)}`;
         orders.push(id);
-        await route.fulfill({ json: { order_id: id, payment_session_id: `session_${orders.length}`, mode: "sandbox", amount: 39 } });
+        await route.fulfill({ json: { order_id: id, payment_session_id: `session_${orders.length}`, mode: "sandbox", amount: 49 } });
       });
       await context.route(`${base}/api/cashfree-check-order`, async (route) => {
         await route.fulfill({ json: { state: "paid", order_id: route.request().postDataJSON().order_id } });
@@ -750,7 +827,7 @@ test("production browser flows render all templates and recover a mocked checkou
       });
       const id = `sc_${"e".repeat(32)}`;
       await context.route(`${base}/api/cashfree-create-order`, (route) =>
-        route.fulfill({ json: { order_id: id, payment_session_id: "session_test", mode: "sandbox", amount: 39 } }));
+        route.fulfill({ json: { order_id: id, payment_session_id: "session_test", mode: "sandbox", amount: 49 } }));
       await context.route(`${base}/api/cashfree-check-order`, (route) =>
         route.fulfill({ json: { state: "paid", order_id: id } }));
       const page = await context.newPage();
@@ -1018,7 +1095,7 @@ test("production browser flows render all templates and recover a mocked checkou
         let state = "unpaid";
         await context.route(`${base}/api/cashfree-create-order`, async (route) => {
           created++;
-          await route.fulfill({ json: { order_id: id, payment_session_id: "session_demo", mode: "sandbox", amount: 39 } });
+          await route.fulfill({ json: { order_id: id, payment_session_id: "session_demo", mode: "sandbox", amount: 49 } });
         });
         await context.route(`${base}/api/cashfree-check-order`, async (route) => {
           await route.fulfill({ json: { state, order_id: id } });
@@ -1092,7 +1169,7 @@ test("production browser flows render all templates and recover a mocked checkou
         await context.route(`${base}/api/cashfree-create-order`, async (route) => {
           created.push(route.request().postDataJSON());
           await route.fulfill({ json: {
-            order_id: `sc_${"b".repeat(32)}`, payment_session_id: "session_new", mode: "sandbox", amount: 39
+            order_id: `sc_${"b".repeat(32)}`, payment_session_id: "session_new", mode: "sandbox", amount: 49
           } });
         });
         const page = await context.newPage();
@@ -1180,7 +1257,7 @@ test("production browser flows render all templates and recover a mocked checkou
         await page.evaluate((orderId) => {
           for (const storage of [localStorage, sessionStorage]) {
             const order = JSON.parse(storage.getItem("scanora-payment-recovery-v1"));
-            Object.assign(order, { provider: "cashfree", orderId, mode: "sandbox", paymentSessionId: "session_old", amount: 100 });
+            Object.assign(order, { provider: "cashfree", orderId, mode: "sandbox", paymentSessionId: "session_old", amount: 3900 });
             storage.setItem("scanora-payment-recovery-v1", JSON.stringify(order));
           }
         }, id);
@@ -1204,7 +1281,7 @@ test("production browser flows render all templates and recover a mocked checkou
       await context.addInitScript(() => { window.completeCashfreePayments = true; });
       const id = `sc_${"f".repeat(32)}`;
       await context.route(`${base}/api/cashfree-create-order`, async (route) => {
-        await route.fulfill({ json: { order_id: id, payment_session_id: "session_test", mode: "sandbox", amount: 39 } });
+        await route.fulfill({ json: { order_id: id, payment_session_id: "session_test", mode: "sandbox", amount: 49 } });
       });
       await context.route(`${base}/api/cashfree-check-order`, async (route) => {
         await route.fulfill({ json: { state: "paid", order_id: id } });
@@ -1262,7 +1339,7 @@ test("production browser flows render all templates and recover a mocked checkou
         const token = await page.evaluate(async (orderId) => {
           const gift = { v: 2, niche: "gift", template: "gift", wish: "Cashfree wish", date: "2090-02-14", letter: "" };
           const token = await window.ScanoraGiftCodec.encode(gift);
-          const order = { provider: "cashfree", orderId, mode: "sandbox", paymentSessionId: "session_saved", amount: 3900,
+          const order = { provider: "cashfree", orderId, mode: "sandbox", paymentSessionId: "session_saved", amount: 4900,
             niche: "gift", template: "gift", templateType: "gift", giftToken: token };
           localStorage.setItem("scanora-payment-recovery-v1", JSON.stringify(order));
           sessionStorage.setItem("scanora-preview-token-v2", token);
