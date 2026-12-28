@@ -1,7 +1,7 @@
 # Scanora
 
 Scanora is a static-first digital gift creator offering Wish and Together keepsakes
-and Invitations. Each template currently costs ₹1 as a one-time payment.
+and Invitations. Wish and Together cost ₹39 each; Invitation costs ₹99, as one-time payments.
 
 Responsive templates retain the six-unit timer in one row and the transparent
 floating preview action. Couple names wrap within the available width.
@@ -137,7 +137,7 @@ is local build and test tooling; it is not deployed.
    changing templates creates a new order only after confirming the earlier
    order is unpaid. Already-paid orders restore their original gift token. Legacy
    Razorpay orders use `/api/check-order` and `/api/complete`. Previously paid
-   ₹1, ₹19 and ₹49 Cashfree orders, and ₹99 Wedding orders, remain verifiable even after a price change;
+   ₹1, ₹19 and ₹49 Cashfree orders, ₹39 Wish and Together orders, and ₹99 Invitation orders remain verifiable after a price change;
    an unpaid order at a previous
    price cannot be reopened and requires support before another payment.
    Recovery requires
@@ -158,9 +158,11 @@ Together collects two names, an optional special date and an optional letter. Wh
 a date is supplied, its timer, recurring-date section and one-heart heartbeat
 estimate use that date. Existing Love and Bond links retain their wording.
 
-The invitation form collects an event name, host name(s), date, 12-hour time,
-venue or HTTPS online link, and an optional message. The invitation shows the
-event and host details; if no message is supplied, it displays a default note.
+The invitation form collects an occasion, name(s), date, venue or HTTPS online
+link, and an optional message. Multiple names are separated by commas. New
+invitation countdowns use midnight in Asia/Kolkata, without displaying a time;
+older invitations retain their original time. The invitation shows the occasion
+and names; if no message is supplied, it displays a default note.
 Existing Wedding links retain their original wording. A Google Maps venue
 link opens from the map button without displaying the URL on the invitation.
 

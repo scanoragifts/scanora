@@ -162,7 +162,7 @@ function showWedding(gift) {
   el("next-date").textContent = new Intl.DateTimeFormat("en-IN", {
     timeZone: "Asia/Kolkata", day: "numeric", month: "long", year: "numeric"
   }).format(window.GiftCalendar.startTimestamp(gift.date, gift.time, "Asia/Kolkata"));
-  el("remaining").textContent = gift.time;
+  el("remaining").textContent = gift.time || "";
   el("progress").parentElement.hidden = true;
   const venue = document.querySelectorAll(".details-grid .detail")[1].querySelector("div");
   if (!/^https?:\/\//i.test(gift.venue.trim())) {
@@ -335,13 +335,13 @@ async function display(gift, preview) {
   if (isLove && (!gift.partner1?.trim() || !gift.partner2?.trim() || (!isBond && !gift.date))) {
     throw new Error("This Together gift is missing required details.");
   }
-  if (isInvitation && (!gift.eventName?.trim() || !gift.hosts?.trim() || !gift.date || !gift.time || !gift.venue?.trim())) {
+  if (isInvitation && (!gift.eventName?.trim() || !gift.hosts?.trim() || !gift.date || !gift.venue?.trim())) {
     throw new Error("This invitation is missing required event details.");
   }
   const hasDate = isWedding || Boolean(gift.date);
   document.body.classList.toggle("universal-wish", !isWedding && !isLove);
   document.body.classList.toggle("love-gift", isLove);
-  const start = hasDate ? calendar.startTimestamp(gift.date, isWedding ? gift.time : null, timezone) : null;
+  const start = hasDate ? calendar.startTimestamp(gift.date, isWedding ? gift.time || null : null, timezone) : null;
   document.querySelectorAll(".timer-label, .timer, .details-grid").forEach((element) => { element.hidden = !hasDate; });
   const displayName = (isInvitation ? `${gift.eventName} · ${gift.hosts}` : isWedding || isLove ? `${gift.partner2} & ${gift.partner1}` : "") ||
     gift.name || gift.names?.join(" & ") || [gift.recipient, gift.sender].filter(Boolean).join(" & ");
@@ -371,10 +371,14 @@ async function display(gift, preview) {
       el("next-date").textContent = new Intl.DateTimeFormat("en-IN", {
         timeZone: timezone, day: "numeric", month: "long", year: "numeric"
       }).format(start);
-      const time = new Intl.DateTimeFormat("en-IN", {
-        timeZone: timezone, hour: "numeric", minute: "2-digit", hour12: true
-      }).format(start);
-      el("remaining").textContent = isInvitation ? (future ? `Starts at ${time}` : `Started at ${time}`) : future ? `Ceremony at ${time}` : `The celebration began at ${time}`;
+      if (isInvitation && !gift.time) {
+        el("remaining").textContent = "";
+      } else {
+        const time = new Intl.DateTimeFormat("en-IN", {
+          timeZone: timezone, hour: "numeric", minute: "2-digit", hour12: true
+        }).format(start);
+        el("remaining").textContent = isInvitation ? (future ? `Starts at ${time}` : `Started at ${time}`) : future ? `Ceremony at ${time}` : `The celebration began at ${time}`;
+      }
       return;
     }
     el("timer-label").textContent = isBond

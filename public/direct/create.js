@@ -170,14 +170,6 @@ function updateNiche() {
   } else if (niche === "wedding") {
     document.querySelector(".form-card .eyebrow").textContent = "A DAY TO REMEMBER, MADE FOR YOU";
     document.querySelector("#checkout .eyebrow").textContent = "YOUR INVITATION IS READY";
-    const timeFields = document.createElement("fieldset");
-    timeFields.className = "wedding-time";
-    timeFields.innerHTML = `<legend>Event time</legend><div class="wedding-time-inputs">
-      <input name="eventHour" aria-label="Event hour" type="number" inputmode="numeric" min="1" max="12" placeholder="Hour" required>
-      <input name="eventMinute" aria-label="Event minute" type="number" inputmode="numeric" min="0" max="59" placeholder="Minute" required>
-      <select name="eventPeriod" aria-label="AM or PM" required><option value="">AM / PM</option><option value="AM">AM</option><option value="PM">PM</option></select>
-    </div>`;
-    specialFields.append(timeFields);
     makeInput("venue", "Venue or online link", { max: 120, required: true });
     makeInput("message", "Invitation message (optional)", { max: 500, type: "textarea" });
     form.elements.wish.required = false;
@@ -281,12 +273,9 @@ function details() {
     };
   }
   if (niche === "wedding") {
-    const hour = Number(values.eventHour);
-    const minute = Number(values.eventMinute);
-    if (!values.eventName?.trim() || !values.hosts?.trim() || !values.venue?.trim() ||
-        !values.eventHour || !values.eventMinute || !Number.isInteger(hour) || hour < 1 || hour > 12 ||
-        !Number.isInteger(minute) || minute < 0 || minute > 59 || !["AM", "PM"].includes(values.eventPeriod)) {
-      throw new Error("Please complete the event name, host, date, time and venue or online link.");
+    const hosts = (values.hosts || "").split(",").map((name) => name.trim()).filter(Boolean).join(", ");
+    if (!values.eventName?.trim() || !hosts || !values.venue?.trim()) {
+      throw new Error("Please complete the occasion, name(s), date and venue or online link.");
     }
     if (/^[a-z][a-z0-9+.-]*:\/\//i.test(values.venue.trim())) {
       let onlineUrl;
@@ -296,10 +285,9 @@ function details() {
         throw new Error("Please enter a valid HTTPS online link.");
       }
     }
-    const time = `${String((hour % 12) + (values.eventPeriod === "PM" ? 12 : 0)).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
     return {
-      v: 2, niche, template: "wedding", invitation: 1, eventName: values.eventName.trim(), hosts: values.hosts.trim(),
-      wish: values.eventName.trim(), date, time,
+      v: 2, niche, template: "wedding", invitation: 1, eventName: values.eventName.trim(), hosts,
+      wish: values.eventName.trim(), date,
       venue: values.venue.trim(), mapUrl: window.ScanoraGiftCodec.mapUrl(values.venue.trim()),
       letter: values.message?.trim() || "", occasion: "wedding"
     };
@@ -369,13 +357,6 @@ function restoreForm() {
         form.elements.hosts.value = gift.hosts || [gift.partner2, gift.partner1].filter(Boolean).join(" & ");
         form.elements.venue.value = gift.venue || "";
         form.elements.message.value = gift.letter || "";
-        const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(gift.time || "");
-        if (match) {
-          const hour = Number(match[1]);
-          form.elements.eventHour.value = String(hour % 12 || 12);
-          form.elements.eventMinute.value = match[2];
-          form.elements.eventPeriod.value = hour < 12 ? "AM" : "PM";
-        }
       }
       form.elements.letterChoice.value = "personal";
       updateLetterChoice();
@@ -409,15 +390,6 @@ function restoreForm() {
           form.elements.date.value = "";
           errorNode.textContent = "Please enter your saved date again.";
         }
-      }
-    }
-    if (savedNiche === "wedding" && state.values?.eventTime && !state.values.eventHour) {
-      const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(state.values.eventTime);
-      if (match) {
-        const hour = Number(match[1]);
-        form.elements.eventHour.value = String(hour % 12 || 12);
-        form.elements.eventMinute.value = match[2];
-        form.elements.eventPeriod.value = hour < 12 ? "AM" : "PM";
       }
     }
     if (savedNiche === "wedding" && (state.values?.partner1 || state.values?.partner2)) {

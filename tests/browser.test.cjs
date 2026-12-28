@@ -119,7 +119,7 @@ test("production browser flows render all templates and recover a mocked checkou
           orderRequests.push(route.request().postDataJSON());
           await route.fulfill({ json: {
             order_id: `sc_${"a".repeat(32)}`, payment_session_id: "session_test", mode: "sandbox",
-            amount: 1
+            amount: route.request().postDataJSON().templateType === "wedding" ? 99 : 39
           } });
         });
         await context.route(`${base}/api/cashfree-check-order`, async (route) => {
@@ -156,13 +156,11 @@ test("production browser flows render all templates and recover a mocked checkou
             assert.equal(await page.locator("#letter-editor").isHidden(), true);
           } else if (niche === "wedding") {
             assert.equal(await page.locator('[name="wish"]').isHidden(), true);
-            assert.equal(await page.getByLabel("Event name").isVisible(), true);
-            assert.equal(await page.getByLabel("Host name(s)").isVisible(), true);
+            assert.equal(await page.getByLabel("Occasion").isVisible(), true);
+            assert.equal(await page.getByLabel("Name(s)").isVisible(), true);
+            assert.equal(await page.locator('[name="eventHour"], [name="eventMinute"], [name="eventPeriod"]').count(), 0);
             await page.locator('[name="eventName"]').fill("Birthday party");
             await page.locator('[name="hosts"]').fill("Sam");
-            await page.locator('[name="eventHour"]').fill("6");
-            await page.locator('[name="eventMinute"]').fill("30");
-            await page.locator('[name="eventPeriod"]').selectOption("PM");
             await page.locator('[name="venue"]').fill("Example venue");
           }
           await page.locator("#preview-submit").click();
@@ -243,7 +241,7 @@ test("production browser flows render all templates and recover a mocked checkou
               [...document.fonts].some((font) => font.family === "Great Vibes" && font.status === "loaded")), true);
             assert.equal(await page.locator(".heartbeat-panel").isHidden(), true);
             assert.equal(await page.locator("#timer-label").textContent(), "COUNTING DOWN TO THE EVENT");
-            assert.match(await page.locator("#remaining").textContent(), /6:30\s*pm/i);
+            assert.equal(await page.locator("#remaining").textContent(), "");
             assert.equal(await page.getByText("Example venue").isVisible(), true);
             assert.match(await page.getByText("Open venue map").getAttribute("href"), /^https:\/\/www\.google\.com\/maps\/search/);
             assert.equal(await page.locator(".details-grid").evaluate((node) => getComputedStyle(node).opacity), "1");
@@ -278,14 +276,14 @@ test("production browser flows render all templates and recover a mocked checkou
             assert.equal(await page.locator("#video-opening").isVisible(), true);
           }
 
-          assert.match(await page.locator("#preview-unlock").textContent(), /₹1\s/);
+          assert.match(await page.locator("#preview-unlock").textContent(), new RegExp(`₹${niche === "wedding" ? 99 : 39}\\s`));
           const buttonPosition = await page.locator("#preview-unlock").evaluate((button) => button.getBoundingClientRect().right);
           assert.ok(Math.abs(buttonPosition - await page.evaluate(() => innerWidth)) < 2, "pay button stays at the side");
           if (niche === "gift") assert.match(await page.locator(".reveal-label").textContent(), /Tap to read your letter/);
           await page.locator("#preview-unlock").click();
           await page.waitForURL(`${base}/${code ? `?t=${code}` : ""}#purchase`);
           await page.locator("#checkout").waitFor({ state: "visible" });
-          assert.match(await page.locator("#purchase").textContent(), /₹1\s/);
+          assert.match(await page.locator("#purchase").textContent(), new RegExp(`₹${niche === "wedding" ? 99 : 39}\\s`));
           assert.equal(await page.locator("#consent-dialog").count(), 0);
           assert.equal(await page.locator("#policy-accept").isChecked(), false);
           await page.locator("#policy-accept").evaluate((checkbox) => {
@@ -355,9 +353,6 @@ test("production browser flows render all templates and recover a mocked checkou
             assert.equal(await giftUrlFor(page), finalUrl);
             await page.locator('[name="eventName"]').fill("Birthday party");
             await page.locator('[name="hosts"]').fill("Sam");
-            await page.locator('[name="eventHour"]').fill("6");
-            await page.locator('[name="eventMinute"]').fill("30");
-            await page.locator('[name="eventPeriod"]').selectOption("PM");
             await page.locator('[name="venue"]').fill("Example venue");
             await page.locator('[name="date"]').fill("2090-02-14");
             await page.locator("#preview-submit").click();
@@ -378,12 +373,18 @@ test("production browser flows render all templates and recover a mocked checkou
       await context.route(`${base}/**`, routeBuild());
       const page = await context.newPage();
       try {
+        await page.goto(`${base}/`);
+        assert.notEqual(await page.locator('[data-template-code="u"] svg').innerHTML(),
+          await page.locator('[data-template-code="l"] svg').innerHTML());
+        assert.deepEqual(await page.locator(".template-copy span").allTextContents(), [
+          "Birthdays · Festivals · Milestones", "Friends · Family · Love", "Weddings · Birthdays · Celebrations"
+        ]);
         for (const code of ["u", "l", "w"]) {
           await page.goto(`${base}/?t=${code}`);
           await page.locator("#personalisation").waitFor({ state: "visible" });
           assert.equal(await page.getByText("We'll include a letter for you").count(), 0);
           assert.equal(await page.getByText("Add a date to include a timer", { exact: false }).count(), 0);
-          assert.match(await page.locator("#price-hint").textContent(), /^Free preview\. ₹1 one-time\. Privacy$/);
+          assert.equal(await page.locator("#price-hint").textContent(), `Free preview. ₹${code === "w" ? 99 : 39} one-time. Privacy`);
           assert.equal(await page.locator("#price-hint a").getAttribute("href"), "/privacy");
           if (code === "u") {
             for (const width of [320, 1280]) {
@@ -410,7 +411,7 @@ test("production browser flows render all templates and recover a mocked checkou
       await context.route(`${base}/api/cashfree-create-order`, async (route) => {
         orders.push(route.request().postDataJSON());
         await route.fulfill({ json: {
-          order_id: `sc_${"b".repeat(32)}`, payment_session_id: "session_love", mode: "sandbox", amount: 1
+          order_id: `sc_${"b".repeat(32)}`, payment_session_id: "session_love", mode: "sandbox", amount: 39
         } });
       });
       await context.route(`${base}/api/cashfree-check-order`, async (route) => {
@@ -422,7 +423,7 @@ test("production browser flows render all templates and recover a mocked checkou
       page.on("pageerror", (error) => errors.push(error.message));
       try {
         await page.goto(`${base}/`);
-        await page.getByRole("link", { name: /Together Celebrate a connection/ }).click();
+        await page.getByRole("link", { name: /Together Friends/ }).click();
         await page.waitForURL(`${base}/?t=l`);
         assert.equal(await page.getByLabel("Your special date (optional)").evaluate((input) => input.required), false);
         assert.equal(await page.locator("#create-form").evaluate((form) => form.checkValidity()), false);
@@ -450,10 +451,10 @@ test("production browser flows render all templates and recover a mocked checkou
         await page.locator("#letter-screen").waitFor({ state: "visible" });
         assert.equal(await page.locator("#letter-text").textContent(), "Our story is my favorite.");
         await page.goBack();
-        assert.match(await page.locator("#preview-unlock").textContent(), /₹1\s/);
+        assert.match(await page.locator("#preview-unlock").textContent(), /₹39\s/);
         await page.locator("#preview-unlock").click();
         await page.waitForURL(`${base}/?t=l#purchase`);
-        assert.match(await page.locator("#purchase").textContent(), /₹1\s/);
+        assert.match(await page.locator("#purchase").textContent(), /₹39\s/);
         await page.locator("#policy-accept").check();
         await page.locator("#purchase").click();
         await page.locator("#download-gift-card").waitFor({ state: "visible" });
@@ -529,19 +530,21 @@ test("production browser flows render all templates and recover a mocked checkou
       const page = await context.newPage();
       try {
         await page.goto(`${base}/?t=w`);
-        await page.getByLabel("Event name").fill("Wedding celebration");
-        await page.getByLabel("Host name(s)").fill("Ravi and Arjun");
+        await page.getByLabel("Occasion").fill("Wedding celebration");
         await page.getByLabel("Event date").fill("2090-02-14");
-        await page.getByLabel("Event hour").fill("6");
-        await page.getByLabel("Event minute").fill("30");
-        await page.getByLabel("AM or PM").selectOption("PM");
+        await page.getByLabel("Name(s)").fill(" , , ");
+        await page.getByLabel("Venue or online link").fill("Example venue");
+        await page.locator("#preview-submit").click();
+        assert.match(await page.locator("#form-error").textContent(), /name\(s\)/i);
+        await page.getByLabel("Name(s)").fill("  Ravi Kumar  ,   Arjun  ");
         await page.getByLabel("Venue or online link").fill("http://meet.example.test/room");
         await page.locator("#preview-submit").click();
         assert.match(await page.locator("#form-error").textContent(), /valid HTTPS/);
         await page.getByLabel("Venue or online link").fill("https://meet.example.test/room");
         await page.locator("#preview-submit").click();
         await page.waitForURL(/\/preview/);
-        assert.equal(await page.locator("#names").textContent(), "Wedding celebration · Ravi and Arjun");
+        assert.equal(await page.locator("#names").textContent(), "Wedding celebration · Ravi Kumar, Arjun");
+        assert.equal(await page.locator("#remaining").textContent(), "");
         assert.equal(await page.getByRole("link", { name: "Open online event" }).getAttribute("href"), "https://meet.example.test/room");
       } finally { await context.close(); }
     });
@@ -554,8 +557,11 @@ test("production browser flows render all templates and recover a mocked checkou
         const urls = await page.evaluate(async () => {
           const gift = { v: 2, partner1: "Alex", partner2: "Sam", date: "2090-02-14",
             time: "18:30", venue: "Example venue", letter: "" };
-          return Promise.all(["love", "wedding"].map(async (template) =>
-            window.ScanoraGiftCodec.giftUrl(await window.ScanoraGiftCodec.encode({ ...gift, niche: template, template }))));
+          return Promise.all([
+            { ...gift, niche: "love", template: "love" },
+            { ...gift, niche: "wedding", template: "wedding" },
+            { ...gift, niche: "wedding", template: "wedding", invitation: 1, eventName: "Birthday", hosts: "Sam" }
+          ].map(async (item) => window.ScanoraGiftCodec.giftUrl(await window.ScanoraGiftCodec.encode(item))));
         });
         await page.goto(urls[0]);
         await page.locator("#names").waitFor({ state: "visible" });
@@ -570,6 +576,10 @@ test("production browser flows render all templates and recover a mocked checkou
         await page.locator("#open-letter").click();
         assert.equal(await page.locator("#letter-heading").textContent(), "With love, Sam & Alex");
         assert.match(await page.locator("#letter-text").textContent(), /families/);
+        await page.goto(`${base}/?t=w`);
+        await page.goto(urls[2]);
+        await page.locator("#names").waitFor({ state: "visible" });
+        assert.match(await page.locator("#remaining").textContent(), /Starts at 6:30\s*pm/i);
       } finally { await context.close(); }
     });
     await t.test("customers can buy another identical gift and reopen both images", async () => {
@@ -581,7 +591,7 @@ test("production browser flows render all templates and recover a mocked checkou
       await context.route(`${base}/api/cashfree-create-order`, async (route) => {
         const id = `sc_${String(orders.length + 1).repeat(32)}`;
         orders.push(id);
-        await route.fulfill({ json: { order_id: id, payment_session_id: `session_${orders.length}`, mode: "sandbox", amount: 1 } });
+        await route.fulfill({ json: { order_id: id, payment_session_id: `session_${orders.length}`, mode: "sandbox", amount: 39 } });
       });
       await context.route(`${base}/api/cashfree-check-order`, async (route) => {
         await route.fulfill({ json: { state: "paid", order_id: route.request().postDataJSON().order_id } });
@@ -603,7 +613,7 @@ test("production browser flows render all templates and recover a mocked checkou
           assert.equal(await page.locator("#result a, #result button").count(), 1);
           if (index === 0) {
             await page.locator("#create-another").click();
-            await page.getByRole("link", { name: /Wish Make a heartfelt/ }).click();
+            await page.getByRole("link", { name: /Wish Birthdays/ }).click();
           }
         }
         assert.equal(orders.length, 2);
@@ -652,7 +662,7 @@ test("production browser flows render all templates and recover a mocked checkou
       });
       const id = `sc_${"e".repeat(32)}`;
       await context.route(`${base}/api/cashfree-create-order`, (route) =>
-        route.fulfill({ json: { order_id: id, payment_session_id: "session_test", mode: "sandbox", amount: 1 } }));
+        route.fulfill({ json: { order_id: id, payment_session_id: "session_test", mode: "sandbox", amount: 39 } }));
       await context.route(`${base}/api/cashfree-check-order`, (route) =>
         route.fulfill({ json: { state: "paid", order_id: id } }));
       const page = await context.newPage();
@@ -717,12 +727,9 @@ test("production browser flows render all templates and recover a mocked checkou
       const page = await context.newPage();
       try {
         await page.goto(`${base}/?t=w`);
-        await page.getByLabel("Event name").fill("Birthday");
-        await page.getByLabel("Host name(s)").fill("Sam");
+        await page.getByLabel("Occasion").fill("Birthday");
+        await page.getByLabel("Name(s)").fill("Sam");
         await page.getByLabel("Event date").fill("2090-02-14");
-        await page.getByLabel("Event hour").fill("6");
-        await page.getByLabel("Event minute").fill("30");
-        await page.getByLabel("AM or PM").selectOption("PM");
         await page.getByLabel("Venue or online link").fill("Example venue");
         await page.locator("#preview-submit").click();
         await page.locator("#opening-status").waitFor({ state: "visible" });
@@ -905,7 +912,7 @@ test("production browser flows render all templates and recover a mocked checkou
         let state = "unpaid";
         await context.route(`${base}/api/cashfree-create-order`, async (route) => {
           created++;
-          await route.fulfill({ json: { order_id: id, payment_session_id: "session_demo", mode: "sandbox", amount: 1 } });
+          await route.fulfill({ json: { order_id: id, payment_session_id: "session_demo", mode: "sandbox", amount: 39 } });
         });
         await context.route(`${base}/api/cashfree-check-order`, async (route) => {
           await route.fulfill({ json: { state, order_id: id } });
@@ -979,7 +986,7 @@ test("production browser flows render all templates and recover a mocked checkou
         await context.route(`${base}/api/cashfree-create-order`, async (route) => {
           created.push(route.request().postDataJSON());
           await route.fulfill({ json: {
-            order_id: `sc_${"b".repeat(32)}`, payment_session_id: "session_new", mode: "sandbox", amount: 1
+            order_id: `sc_${"b".repeat(32)}`, payment_session_id: "session_new", mode: "sandbox", amount: 39
           } });
         });
         const page = await context.newPage();
@@ -1067,7 +1074,7 @@ test("production browser flows render all templates and recover a mocked checkou
         await page.evaluate((orderId) => {
           for (const storage of [localStorage, sessionStorage]) {
             const order = JSON.parse(storage.getItem("scanora-payment-recovery-v1"));
-            Object.assign(order, { provider: "cashfree", orderId, mode: "sandbox", paymentSessionId: "session_old", amount: 4900 });
+            Object.assign(order, { provider: "cashfree", orderId, mode: "sandbox", paymentSessionId: "session_old", amount: 100 });
             storage.setItem("scanora-payment-recovery-v1", JSON.stringify(order));
           }
         }, id);
@@ -1091,7 +1098,7 @@ test("production browser flows render all templates and recover a mocked checkou
       await context.addInitScript(() => { window.completeCashfreePayments = true; });
       const id = `sc_${"f".repeat(32)}`;
       await context.route(`${base}/api/cashfree-create-order`, async (route) => {
-        await route.fulfill({ json: { order_id: id, payment_session_id: "session_test", mode: "sandbox", amount: 1 } });
+        await route.fulfill({ json: { order_id: id, payment_session_id: "session_test", mode: "sandbox", amount: 39 } });
       });
       await context.route(`${base}/api/cashfree-check-order`, async (route) => {
         await route.fulfill({ json: { state: "paid", order_id: id } });
@@ -1149,7 +1156,7 @@ test("production browser flows render all templates and recover a mocked checkou
         const token = await page.evaluate(async (orderId) => {
           const gift = { v: 2, niche: "gift", template: "gift", wish: "Cashfree wish", date: "2090-02-14", letter: "" };
           const token = await window.ScanoraGiftCodec.encode(gift);
-          const order = { provider: "cashfree", orderId, mode: "sandbox", paymentSessionId: "session_saved", amount: 100,
+          const order = { provider: "cashfree", orderId, mode: "sandbox", paymentSessionId: "session_saved", amount: 3900,
             niche: "gift", template: "gift", templateType: "gift", giftToken: token };
           localStorage.setItem("scanora-payment-recovery-v1", JSON.stringify(order));
           sessionStorage.setItem("scanora-preview-token-v2", token);
@@ -1325,7 +1332,7 @@ test("production browser flows render all templates and recover a mocked checkou
         assert.deepEqual(errors, []);
       } finally { await context.close(); }
     });
-    await t.test("wedding time converts AM and PM and restores older drafts", async () => {
+    await t.test("older wedding drafts restore as date-only invitations", async () => {
       const context = await browser.newContext({ reducedMotion: "reduce" });
       await context.route(`${base}/**`, routeBuild());
       const page = await context.newPage();
@@ -1341,25 +1348,20 @@ test("production browser flows render all templates and recover a mocked checkou
         await page.reload();
         assert.equal(await page.locator('[name="date"]').inputValue(), "2090-02-14");
         assert.equal(await page.locator('[name="date"]').evaluate((input) => input.required), true);
-        assert.equal(await page.locator('[name="eventHour"]').inputValue(), "12");
-        assert.equal(await page.locator('[name="eventMinute"]').inputValue(), "05");
-        assert.equal(await page.locator('[name="eventPeriod"]').inputValue(), "AM");
+        assert.equal(await page.locator('[name="eventHour"], [name="eventMinute"], [name="eventPeriod"]').count(), 0);
         await page.locator('[name="date"]').fill("");
         await page.locator("#preview-submit").click();
         assert.equal(new URL(page.url()).pathname, "/");
         assert.equal(await page.locator('[name="date"]').evaluate((input) => input.validity.valueMissing), true);
         await page.locator('[name="date"]').fill("2090-02-14");
-        await page.locator('[name="eventHour"]').fill("13");
-        assert.equal(await page.locator('[name="eventHour"]').evaluate((input) => input.validity.valid), false);
-        await page.locator('[name="eventHour"]').fill("12");
         assert.equal(await page.locator('[name="eventName"]').inputValue(), "Wedding");
         assert.equal(await page.locator('[name="hosts"]').inputValue(), "Ravi & Asha");
         await page.locator('[name="hosts"]').fill("Ravi & Venkata Satyanarayana");
         await page.locator("#preview-submit").click();
         await page.waitForURL(`${base}/preview?t=w`);
         await page.locator("#gift").waitFor({ state: "visible" });
-        assert.match(await page.locator("#remaining").textContent(), /12:05\s*am/i);
-        assert.equal(await page.evaluate(() => JSON.parse(sessionStorage.getItem("scanora-preview-v1")).time), "00:05");
+        assert.equal(await page.locator("#remaining").textContent(), "");
+        assert.equal(await page.evaluate(() => Object.hasOwn(JSON.parse(sessionStorage.getItem("scanora-preview-v1")), "time")), false);
         assert.equal(await page.locator("#opening-end-frame").isVisible(), true);
         assert.equal(await page.locator("#names").textContent(), "Wedding · Ravi & Venkata Satyanarayana");
         assert.equal(await page.locator(".wish-bloom-scene").isVisible(), false);
@@ -1381,13 +1383,7 @@ test("production browser flows render all templates and recover a mocked checkou
         await page.locator("#letter-screen").waitFor({ state: "visible" });
         assert.equal(await page.locator("#letter-text").textContent(), "Come celebrate with our family.");
         await page.goto(`${base}/?t=w`);
-        assert.equal(await page.locator('[name="eventPeriod"]').inputValue(), "AM");
-        await page.locator('[name="eventPeriod"]').selectOption("PM");
-        await page.locator("#preview-submit").click();
-        await page.waitForURL(`${base}/preview?t=w`);
-        await page.locator("#gift").waitFor({ state: "visible" });
-        assert.match(await page.locator("#remaining").textContent(), /12:05\s*pm/i);
-        assert.equal(await page.evaluate(() => JSON.parse(sessionStorage.getItem("scanora-preview-v1")).time), "12:05");
+        assert.equal(await page.locator('[name="hosts"]').inputValue(), "Ravi & Venkata Satyanarayana");
         await page.evaluate(() => {
           sessionStorage.removeItem("scanora-form-state-v2");
           sessionStorage.setItem("scanora-preview-v1", JSON.stringify({
@@ -1398,8 +1394,6 @@ test("production browser flows render all templates and recover a mocked checkou
         await page.goto(`${base}/?t=w`);
         assert.equal(await page.locator('[name="eventName"]').inputValue(), "Wedding");
         assert.equal(await page.locator('[name="hosts"]').inputValue(), "Ravi & Asha");
-        assert.equal(await page.locator('[name="eventHour"]').inputValue(), "6");
-        assert.equal(await page.locator('[name="eventPeriod"]').inputValue(), "PM");
         assert.equal(await page.locator('[name="venue"]').inputValue(), "Example venue");
         assert.equal(await page.locator('[name="message"]').inputValue(), "Join us");
       } finally {
@@ -1460,9 +1454,6 @@ test("production browser flows render all templates and recover a mocked checkou
         await page.goto(`${base}/?t=w`);
         await page.locator('[name="eventName"]').fill("G".repeat(40));
         await page.locator('[name="hosts"]').fill("B".repeat(40));
-        await page.locator('[name="eventHour"]').fill("6");
-        await page.locator('[name="eventMinute"]').fill("30");
-        await page.locator('[name="eventPeriod"]').selectOption("PM");
         await page.locator('[name="venue"]').fill("V".repeat(120));
         await page.locator('[name="message"]').fill("M".repeat(500));
         await fillDate();

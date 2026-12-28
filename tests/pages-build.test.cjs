@@ -41,8 +41,9 @@ test("Pages build emits styled policy pages and proxies gift routes without HTML
     }
     for (const route of ["pricing", "terms"]) {
       const html = readFileSync(path.join(output, `${route}.html`), "utf8");
-      assert.match(html, /&#8377;1(?:\s|<|\.)/);
-      assert.doesNotMatch(html, /&#8377;(?:19|49|99)/);
+      assert.match(html, /&#8377;39/);
+      assert.match(html, /&#8377;99/);
+      assert.doesNotMatch(html, /&#8377;1(?:\s|<|\.)/);
     }
   }
   const fontCss = readFileSync(path.join(output, "fonts.css"), "utf8");

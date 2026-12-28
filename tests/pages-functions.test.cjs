@@ -293,23 +293,23 @@ test("Cashfree creates a fixed-price UPI order without exposing credentials", as
       request: request({ templateType: "gift", ref: "SHOP101" }), env
     });
     assert.equal(response.status, 201);
-    assert.equal(sent.order_amount, 1);
+    assert.equal(sent.order_amount, 39);
     assert.equal(sent.order_meta.payment_methods, "upi");
     assert.equal(sent.customer_details.customer_phone, "9999999999");
     assert.deepEqual(sent.order_tags, { template: "gift", shop_ref: "SHOP101" });
     assert.equal(sent.order_meta.return_url, `https://scanora.test/?t=u&order_id=${sent.order_id}#purchase`);
     assert.deepEqual(await response.json(), {
-      order_id: sent.order_id, payment_session_id: "session_test", mode: "sandbox", amount: 1
+      order_id: sent.order_id, payment_session_id: "session_test", mode: "sandbox", amount: 39
     });
     assert.equal((await onRequestPost({
       request: request({ templateType: "wedding", ref: "direct", phone: "9876543210" }), env
     })).status, 201);
-    assert.equal(sent.order_amount, 1);
+    assert.equal(sent.order_amount, 99);
     assert.equal(sent.customer_details.customer_phone, "9999999999");
     assert.equal((await onRequestPost({
       request: request({ templateType: "love", ref: "direct" }), env
     })).status, 201);
-    assert.equal(sent.order_amount, 1);
+    assert.equal(sent.order_amount, 39);
     assert.deepEqual(sent.order_tags, { template: "love", shop_ref: "direct" });
     assert.equal(sent.order_meta.return_url, `https://scanora.test/?t=l&order_id=${sent.order_id}#purchase`);
     assert.equal((await onRequestPost({
@@ -346,7 +346,7 @@ test("Cashfree checks order, captured UPI payment and refunds before delivery", 
     assert.deepEqual(await paid.json(), { state: "paid", order_id: id });
     assert.deepEqual(await (await check({ template: "love" })).json(), { state: "paid", order_id: id });
     assert.equal((await check({ template: "love", order: { order_tags: { template: "gift" } } })).status, 502);
-    for (const [template, amount] of [["gift", 19], ["gift", 49], ["love", 49], ["wedding", 19], ["wedding", 49], ["wedding", 99]]) {
+    for (const [template, amount] of [["gift", 1], ["gift", 19], ["gift", 39], ["gift", 49], ["love", 39], ["love", 49], ["wedding", 1], ["wedding", 19], ["wedding", 49], ["wedding", 99]]) {
       const oldPaid = await check({
         template,
         order: { order_amount: amount },
@@ -358,6 +358,7 @@ test("Cashfree checks order, captured UPI payment and refunds before delivery", 
     for (const overrides of [
       { order: { order_amount: 48 } },
       { order: { order_amount: 99 } },
+      { template: "wedding", order: { order_amount: 39 } },
       { order: { order_tags: { template: "wedding" } } },
       { order: { order_id: "other" } },
       { order: { order_status: "unknown" } },
