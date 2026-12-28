@@ -39,6 +39,11 @@ test("Pages build emits styled policy pages and proxies gift routes without HTML
     for (const [, href] of html.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)) {
       assert.ok(existsSync(path.resolve(output, `.${href}`)), `${route} is missing its ${href} stylesheet`);
     }
+    for (const route of ["pricing", "terms"]) {
+      const html = readFileSync(path.join(output, `${route}.html`), "utf8");
+      assert.match(html, /&#8377;1(?:\s|<|\.)/);
+      assert.doesNotMatch(html, /&#8377;(?:19|49|99)/);
+    }
   }
   const fontCss = readFileSync(path.join(output, "fonts.css"), "utf8");
   for (const [, href] of fontCss.matchAll(/url\((\/[^)]+)\)/g)) {

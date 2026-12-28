@@ -293,23 +293,23 @@ test("Cashfree creates a fixed-price UPI order without exposing credentials", as
       request: request({ templateType: "gift", ref: "SHOP101" }), env
     });
     assert.equal(response.status, 201);
-    assert.equal(sent.order_amount, 49);
+    assert.equal(sent.order_amount, 1);
     assert.equal(sent.order_meta.payment_methods, "upi");
     assert.equal(sent.customer_details.customer_phone, "9999999999");
     assert.deepEqual(sent.order_tags, { template: "gift", shop_ref: "SHOP101" });
     assert.equal(sent.order_meta.return_url, `https://scanora.test/?t=u&order_id=${sent.order_id}#purchase`);
     assert.deepEqual(await response.json(), {
-      order_id: sent.order_id, payment_session_id: "session_test", mode: "sandbox", amount: 49
+      order_id: sent.order_id, payment_session_id: "session_test", mode: "sandbox", amount: 1
     });
     assert.equal((await onRequestPost({
       request: request({ templateType: "wedding", ref: "direct", phone: "9876543210" }), env
     })).status, 201);
-    assert.equal(sent.order_amount, 99);
+    assert.equal(sent.order_amount, 1);
     assert.equal(sent.customer_details.customer_phone, "9999999999");
     assert.equal((await onRequestPost({
       request: request({ templateType: "love", ref: "direct" }), env
     })).status, 201);
-    assert.equal(sent.order_amount, 49);
+    assert.equal(sent.order_amount, 1);
     assert.deepEqual(sent.order_tags, { template: "love", shop_ref: "direct" });
     assert.equal(sent.order_meta.return_url, `https://scanora.test/?t=l&order_id=${sent.order_id}#purchase`);
     assert.equal((await onRequestPost({

@@ -1,8 +1,7 @@
 # Scanora
 
 Scanora is a static-first digital gift creator offering Wish and Love keepsakes
-and a Wedding Invitation. Wish and Love cost ₹49 each; Wedding costs ₹99,
-as one-time payments.
+and a Wedding Invitation. Each template currently costs ₹1 as a one-time payment.
 
 Responsive templates retain the six-unit timer in one row and the transparent
 floating preview action. Couple names wrap within the available width.
@@ -138,7 +137,7 @@ is local build and test tooling; it is not deployed.
    changing templates creates a new order only after confirming the earlier
    order is unpaid. Already-paid orders restore their original gift token. Legacy
    Razorpay orders use `/api/check-order` and `/api/complete`. Previously paid
-   ₹1, ₹19 and ₹49 Cashfree orders remain verifiable even after a price change;
+   ₹1, ₹19 and ₹49 Cashfree orders, and ₹99 Wedding orders, remain verifiable even after a price change;
    an unpaid order at a previous
    price cannot be reopened and requires support before another payment.
    Recovery requires
