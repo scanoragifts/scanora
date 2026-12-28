@@ -1,4 +1,6 @@
+import "@fontsource/great-vibes/400.css";
 import ornamentUrl from "./assets/card-ornament.svg?url";
+import ribbonUrl from "./assets/card-ribbon.svg?url";
 
 function linesFor(context, text, maxWidth) {
   const lines = [];
@@ -23,12 +25,12 @@ function linesFor(context, text, maxWidth) {
   return lines;
 }
 
-function drawFittedText(context, text, { y, width, height, maxSize, minSize, font, weight = 600 }) {
+function drawFittedText(context, text, { y, width, height, maxSize, minSize, font, weight = 600, maxLines = Infinity }) {
   for (let size = maxSize; size >= minSize; size -= 2) {
     context.font = `${weight} ${size}px ${font}`;
     const lines = linesFor(context, text, width);
     const lineHeight = size * 1.15;
-    if (lines.length * lineHeight <= height && lines.every((line) => context.measureText(line).width <= width)) {
+    if (lines.length <= maxLines && lines.length * lineHeight <= height && lines.every((line) => context.measureText(line).width <= width)) {
       lines.forEach((line, index) => context.fillText(line, 800, y + (index - (lines.length - 1) / 2) * lineHeight));
       return;
     }
@@ -88,27 +90,37 @@ export async function makeGiftCard(url, gift, qrCode) {
 
   const ornament = new Image();
   ornament.src = ornamentUrl;
+  const ribbon = new Image();
+  ribbon.src = ribbonUrl;
+  const invitation = gift.template === "wedding";
+  const title = invitation ? "You're invited" : gift.template === "love" ? "A moment to share" : "A wish made for you";
   await Promise.all([
-    document.fonts.load('600 110px "Cormorant Garamond"', `A WISH FOR YOU ${gift.wish || ""}`),
+    document.fonts.load('600 110px "Cormorant Garamond"', gift.wish || "A special celebration"),
+    document.fonts.load('400 160px "Great Vibes"', title),
     document.fonts.load('600 36px "DM Sans"'),
-    ornament.decode()
+    ornament.decode(),
+    ribbon.decode()
   ]);
   const canvas = document.createElement("canvas");
   canvas.width = 1600;
   const dense = qr.modules.size > 105;
   canvas.height = dense ? 2700 : 2300;
-  const y = (value) => value * canvas.height / 2300;
+  const extraHeight = canvas.height - 2300;
+  const y = (value) => value <= 500 ? value : value >= 1800 ? value + extraHeight :
+    500 + (value - 500) * (1300 + extraHeight) / 1300;
   const context = canvas.getContext("2d");
   if (!context) throw new Error("This browser could not create the gift image.");
-  context.drawImage(ornament, 0, 0, canvas.width, canvas.height);
+  // Extend only the middle so the corners and message panel keep their proportions.
+  context.drawImage(ornament, 0, 0, 1600, 500, 0, 0, 1600, 500);
+  context.drawImage(ornament, 0, 500, 1600, 1300, 0, 500, 1600, 1300 + extraHeight);
+  context.drawImage(ornament, 0, 1800, 1600, 500, 0, 1800 + extraHeight, 1600, 500);
   context.textAlign = "center";
   context.textBaseline = "middle";
   context.fillStyle = "#e8d095";
-  const invitation = gift.template === "wedding";
-  const title = invitation ? ["YOU'RE", "INVITED"] : gift.template === "love"
-    ? ["A MOMENT", "TO SHARE"] : ["A WISH MADE", "FOR YOU"];
-  context.font = '600 128px "Cormorant Garamond", Georgia, serif';
-  title.forEach((line, index) => context.fillText(line, 800, y(280 + index * 122)));
+  drawFittedText(context, title, {
+    y: y(330), width: 1200, height: 190,
+    maxSize: 160, minSize: 80, font: '"Great Vibes", cursive', weight: 400, maxLines: 1
+  });
 
   const moduleSize = Math.floor((dense ? 1260 : 850) / (qr.modules.size + 8));
   const qrSize = moduleSize * (qr.modules.size + 8);
@@ -119,6 +131,7 @@ export async function makeGiftCard(url, gift, qrCode) {
   context.fillStyle = "#fffdf2";
   context.fillRect(left - 40, top - 40, qrSize + 80, qrSize + 80);
   drawQr(context, qr, left, top, moduleSize, "#fffdf2");
+  context.drawImage(ribbon, 560, top - 217, 480, 212);
   context.fillStyle = "#e6ce93";
   context.font = '600 31px "DM Sans", sans-serif';
   context.fillText(invitation ? "SCAN TO OPEN YOUR INVITATION" : "SCAN TO OPEN YOUR GIFT", 800, y(1783));

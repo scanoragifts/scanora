@@ -673,7 +673,7 @@ test("production browser flows render all templates and recover a mocked checkou
         await page.locator("#download-gift-card").waitFor({ state: "visible" });
         assert.equal(orderCount, 2);
         const cardGreeting = await page.evaluate(() => window.cardTextDraws
-          .filter((entry) => entry.y > 1890 * entry.height / 2300 && entry.y < 2080 * entry.height / 2300).map((entry) => entry.text).join(""));
+          .filter((entry) => entry.y > 1890 + entry.height - 2300 && entry.y < 2080 + entry.height - 2300).map((entry) => entry.text).join(""));
         assert.equal(cardGreeting.replace(/\s+/g, ""), "RaviKumar,Arjun&Priya");
         const url = await giftUrlFor(page);
         await page.goto(url);
@@ -975,7 +975,11 @@ test("production browser flows render all templates and recover a mocked checkou
           await page.reload();
           await page.locator("#download-gift-card").waitFor({ state: "visible", timeout: 10000 });
           const text = await page.evaluate(() => window.cardTextDraws);
-          const greeting = text.filter((entry) => Math.abs(entry.y - 1990 * entry.height / 2300) < 115);
+          const heading = text.filter((entry) => entry.text === "A wish made for you");
+          assert.equal(heading.length, 1);
+          assert.ok(heading[0].font.includes("Great Vibes") && heading[0].width <= 1200);
+          assert.equal(await page.evaluate(() => document.fonts.check('400 160px "Great Vibes"', "A wish made for you")), true);
+          const greeting = text.filter((entry) => Math.abs(entry.y - (1990 + entry.height - 2300)) < 115);
           assert.equal(greeting.map((entry) => entry.text).join("").replace(/\s+/g, ""), wish.replace(/\s+/g, ""));
           assert.ok(greeting.every((entry) => entry.x === 800 && entry.width <= 1060 && entry.font.includes("Cormorant Garamond")));
           assert.ok(text.some((entry) => entry.text === "SCAN TO OPEN YOUR GIFT"));
@@ -1052,9 +1056,13 @@ test("production browser flows render all templates and recover a mocked checkou
           }, { template, long, invitation });
           await page.reload();
           await page.locator("#download-gift-card").waitFor({ state: "visible", timeout: 10000 });
+          const heading = await page.evaluate(() => window.cardTextDraws
+            .filter((entry) => entry.text === "You're invited" || entry.text === "A moment to share"));
+          assert.equal(heading.length, 1);
+          assert.ok(heading[0].font.includes("Great Vibes") && heading[0].width <= 1200);
           if (invitation) {
             const text = await page.evaluate(() => window.cardTextDraws);
-            if (long) assert.equal(text.filter((entry) => Math.abs(entry.y - 1978 * entry.height / 2300) < 83)
+            if (long) assert.equal(text.filter((entry) => Math.abs(entry.y - (1978 + entry.height - 2300)) < 83)
               .map((entry) => entry.text).join(""), "W".repeat(80));
             else assert.ok(text.some((entry) => entry.text === "Birthday party"));
             assert.ok(text.some((entry) => entry.text.includes("2090")));

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 230">
+  <defs>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2=".75">
+      <stop stop-color="#a7814b"/><stop offset=".25" stop-color="#f5e1a8"/>
+      <stop offset=".5" stop-color="#bc9458"/><stop offset=".75" stop-color="#f9e8b6"/><stop offset="1" stop-color="#95703f"/>
+    </linearGradient>
+  </defs>
+  <g fill="url(#gold)" stroke="#edd79f" stroke-width="3" stroke-linejoin="round">
+    <path d="M243 139C196 155 150 184 112 225l44-6 14 10c26-32 58-54 92-74Z"/>
+    <path d="M277 139c47 16 93 45 131 86l-44-6-14 10c-26-32-58-54-92-74Z"/>
+    <path d="M250 145C200 124 157 93 123 67 95 46 72 49 59 75c-10 19-9 37 2 47 24 22 107 29 189 34Z"/>
+    <path d="M270 145c50-21 93-52 127-78 28-21 51-18 64 8 10 19 9 37-2 47-24 22-107 29-189 34Z"/>
+    <rect x="242" y="130" width="36" height="35" rx="9"/>
+  </g>
+  <g fill="none" stroke="#fff1cd" stroke-opacity=".65" stroke-width="2">
+    <path d="M81 75c40 15 92 44 159 71M439 75c-40 15-92 44-159 71"/>
+    <path d="M131 207c35-21 72-37 108-48M389 207c-35-21-72-37-108-48"/>
+  </g>
+</svg>
