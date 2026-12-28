@@ -75,6 +75,8 @@ function mockResumableCheckout() {
 
 function recordCardText() {
   window.cardTextDraws = [];
+  window.cardDecorationDraws = [];
+  window.cardQrBackgrounds = [];
   const fillText = CanvasRenderingContext2D.prototype.fillText;
   CanvasRenderingContext2D.prototype.fillText = function (text, x, y, ...args) {
     if (this.canvas.width === 1600) {
@@ -82,6 +84,37 @@ function recordCardText() {
     }
     return fillText.call(this, text, x, y, ...args);
   };
+  const drawImage = CanvasRenderingContext2D.prototype.drawImage;
+  CanvasRenderingContext2D.prototype.drawImage = function (image, ...args) {
+    if (this.canvas.width === 1600 && image instanceof HTMLImageElement && args.length === 4) {
+      const [x, y, width, height] = args;
+      window.cardDecorationDraws.push({ x, y, width, height });
+    }
+    return drawImage.call(this, image, ...args);
+  };
+  const fillRect = CanvasRenderingContext2D.prototype.fillRect;
+  CanvasRenderingContext2D.prototype.fillRect = function (x, y, width, height) {
+    if (this.canvas.width === 1600 && this.fillStyle === "#fffdf2" && width > 500) {
+      window.cardQrBackgrounds.push({ x, y, width, height });
+    }
+    return fillRect.call(this, x, y, width, height);
+  };
+}
+
+async function assertCardSpacing(page) {
+  const layout = await page.evaluate(() => ({
+    decorations: window.cardDecorationDraws,
+    backgrounds: window.cardQrBackgrounds,
+    prompt: window.cardTextDraws.find((entry) => entry.text.startsWith("SCAN TO OPEN"))
+  }));
+  assert.equal(layout.decorations.length, 2);
+  assert.equal(layout.backgrounds.length, 2);
+  const [frame, ribbon] = layout.decorations;
+  const [panel, quietZone] = layout.backgrounds;
+  assert.ok(frame.x < panel.x && frame.y < panel.y &&
+    frame.x + frame.width > panel.x + panel.width && frame.y + frame.height > panel.y + panel.height);
+  assert.ok(ribbon.y + ribbon.height > panel.y && ribbon.y + ribbon.height <= quietZone.y);
+  assert.ok(frame.y + frame.height + 15 < layout.prompt.y);
 }
 
 async function assertDirectQrDownload(page, url) {
@@ -978,6 +1011,7 @@ test("production browser flows render all templates and recover a mocked checkou
           const heading = text.filter((entry) => entry.text === "A wish made for you");
           assert.equal(heading.length, 1);
           assert.ok(heading[0].font.includes("Great Vibes") && heading[0].width <= 1200);
+          await assertCardSpacing(page);
           assert.equal(await page.evaluate(() => document.fonts.check('400 160px "Great Vibes"', "A wish made for you")), true);
           const greeting = text.filter((entry) => Math.abs(entry.y - (1990 + entry.height - 2300)) < 115);
           assert.equal(greeting.map((entry) => entry.text).join("").replace(/\s+/g, ""), wish.replace(/\s+/g, ""));
@@ -1060,6 +1094,7 @@ test("production browser flows render all templates and recover a mocked checkou
             .filter((entry) => entry.text === "You're invited" || entry.text === "A moment to share"));
           assert.equal(heading.length, 1);
           assert.ok(heading[0].font.includes("Great Vibes") && heading[0].width <= 1200);
+          await assertCardSpacing(page);
           if (invitation) {
             const text = await page.evaluate(() => window.cardTextDraws);
             if (long) assert.equal(text.filter((entry) => Math.abs(entry.y - (1978 + entry.height - 2300)) < 83)

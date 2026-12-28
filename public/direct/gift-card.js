@@ -1,5 +1,6 @@
 import "@fontsource/great-vibes/400.css";
 import ornamentUrl from "./assets/card-ornament.svg?url";
+import giftFrameUrl from "./assets/card-gift-frame.svg?url";
 import ribbonUrl from "./assets/card-ribbon.svg?url";
 
 function linesFor(context, text, maxWidth) {
@@ -92,6 +93,8 @@ export async function makeGiftCard(url, gift, qrCode) {
   ornament.src = ornamentUrl;
   const ribbon = new Image();
   ribbon.src = ribbonUrl;
+  const giftFrame = new Image();
+  giftFrame.src = giftFrameUrl;
   const invitation = gift.template === "wedding";
   const title = invitation ? "You're invited" : gift.template === "love" ? "A moment to share" : "A wish made for you";
   await Promise.all([
@@ -99,7 +102,8 @@ export async function makeGiftCard(url, gift, qrCode) {
     document.fonts.load('400 160px "Great Vibes"', title),
     document.fonts.load('600 36px "DM Sans"'),
     ornament.decode(),
-    ribbon.decode()
+    ribbon.decode(),
+    giftFrame.decode()
   ]);
   const canvas = document.createElement("canvas");
   canvas.width = 1600;
@@ -126,6 +130,9 @@ export async function makeGiftCard(url, gift, qrCode) {
   const qrSize = moduleSize * (qr.modules.size + 8);
   const left = Math.round((1600 - qrSize) / 2);
   const top = Math.round(y(1210) - qrSize / 2);
+  const framePadding = Math.min(150, left - 90, Math.floor(y(1783) - top - qrSize - 45));
+  context.drawImage(giftFrame, left - framePadding, top - framePadding,
+    qrSize + framePadding * 2, qrSize + framePadding * 2);
   context.fillStyle = "#d1ad6a";
   context.fillRect(left - 48, top - 48, qrSize + 96, qrSize + 96);
   context.fillStyle = "#fffdf2";
