@@ -124,6 +124,11 @@ is local build and test tooling; it is not deployed.
    If a link cannot fit in a QR,
    an explicit error appears. The unlocked
    result is saved in local and session storage for same-browser recovery.
+   "Create another" starts a fresh draft and a separate purchase, even when its
+   details match an earlier gift. "My gifts" lists saved gifts on this browser
+   and reopens their downloadable images. The previously saved single gift is
+   included when upgrading. Gift history is stored locally, not in an account;
+   clearing browser data or switching browsers or devices loses that history.
 5. Saved checkout details are checked automatically on return and when
    connectivity or page visibility returns. The Cashfree check returns only an
    order reference and `paid`, `pending`, `unpaid` or `expired` state, never

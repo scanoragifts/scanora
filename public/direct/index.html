@@ -14,7 +14,7 @@
   <script type="module" src="/create-entry.js"></script>
 </head>
 <body>
-  <header class="topbar"><a class="brand" href="/">scanora<span>little moments, lasting gifts</span></a><nav class="top-links" aria-label="Main navigation"><a href="/pricing">Pricing</a><a href="/contact">Contact</a></nav></header>
+  <header class="topbar"><a class="brand" href="/">scanora<span>little moments, lasting gifts</span></a><nav class="top-links" aria-label="Main navigation"><a href="/?new=1" id="create-another" hidden>Create another</a><a href="/?view=gifts" id="my-gifts" hidden>My gifts</a><a href="/pricing">Pricing</a><a href="/contact">Contact</a></nav></header>
   <main class="creator">
     <section class="template-chooser" id="template-chooser" aria-labelledby="chooser-title">
       <div class="chooser-intro">
@@ -40,6 +40,13 @@
         </a>
       </div>
       <p class="chooser-note">Personalise it, preview it, and share it with ease.</p>
+    </section>
+    <section class="card saved-gifts" id="saved-gifts" aria-labelledby="saved-gifts-title" hidden>
+      <h2 id="saved-gifts-title">My gifts</h2>
+      <p class="hint">Saved only in this browser. Download your images to keep them safe.</p>
+      <div id="saved-gifts-list"></div>
+      <p class="error" id="saved-gifts-error" role="alert"></p>
+      <a class="secondary" href="/?new=1">Create another gift</a>
     </section>
     <section class="form-card" id="personalisation" aria-label="Personalise your gift" hidden>
       <p class="eyebrow">A LITTLE LOVE, MADE FOR THEM</p>

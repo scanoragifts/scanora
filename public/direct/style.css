@@ -12,6 +12,10 @@
 .letter-options input{width:18px;height:18px;min-height:0;margin:0;flex:none;accent-color:var(--accent)}
 .letter-options label:has(input:checked){border-color:var(--accent);background:#fcf5f6}
 .top-links{display:flex;align-items:center;gap:18px}
+.topbar{gap:12px}.top-links{flex-wrap:wrap;justify-content:flex-end;gap:0 18px}
+.saved-gifts-list,.saved-gifts #saved-gifts-list{display:grid;gap:10px;margin:18px 0}
+.saved-gift{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px;border:1px solid var(--line);border-radius:12px}
+.saved-gift span{overflow-wrap:anywhere;min-width:0}.saved-gift button{flex:none}
 .top-links a,.top-link{display:inline-flex;align-items:center;min-height:44px;font-size:13px;font-weight:600;text-decoration:none}
 .top-links a:hover,.top-link:hover{text-decoration:underline}
 .site-footer{padding:30px max(20px,5vw);border-top:1px solid var(--line);background:#fffdfa;text-align:center}

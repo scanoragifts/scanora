@@ -5,6 +5,7 @@ const el = (id) => document.getElementById(id);
 const previewTokenKey = "scanora-preview-token-v2";
 const previewStorageKey = "scanora-preview-v1";
 const unlockedStorageKey = "scanora-unlocked-v2";
+const newGiftKey = "scanora-new-gift-v1";
 let interval;
 let activePreviewGift;
 let originalPreviewAction;
@@ -52,8 +53,11 @@ function previewGiftToken(url) {
 }
 async function findUnlockedForPreview(previewGift) {
   let previewToken = null;
+  let newGift = false;
   try { previewToken = window.sessionStorage.getItem(previewTokenKey); }
   catch (error) { console.error("Could not read the saved preview token:", error); }
+  try { newGift = window.sessionStorage.getItem(newGiftKey) === "1"; }
+  catch (error) { console.error("Could not read the new gift state:", error); }
 
   const savedResults = [];
   for (const storageName of ["localStorage", "sessionStorage"]) {
@@ -72,6 +76,7 @@ async function findUnlockedForPreview(previewGift) {
     if (saved.order?.niche && saved.order.niche !== previewGift.niche) continue;
     if (saved.order?.template && saved.order.template !== previewGift.template) continue;
     if (candidate.token === previewToken) return { ...saved, url: candidate.url };
+    if (newGift) continue;
     try {
       const unlockedGift = await window.ScanoraGiftCodec.decode(candidate.token);
       if (JSON.stringify(unlockedGift) === JSON.stringify(previewGift)) return { ...saved, url: candidate.url };

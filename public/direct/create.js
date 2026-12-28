@@ -11,6 +11,8 @@ const previewKey = "scanora-preview-v1";
 const previewTokenKey = "scanora-preview-token-v2";
 const formStateKey = "scanora-form-state-v2";
 const unlockedKey = "scanora-unlocked-v2";
+const giftHistoryKey = "scanora-gift-history-v1";
+const newGiftKey = "scanora-new-gift-v1";
 const shopRefKey = "scanora-shop-ref-v1";
 const fieldShell = form.querySelector(".creator-fields");
 const wishLabel = form.elements.wish.closest("label");
@@ -43,11 +45,16 @@ const params = new URLSearchParams(location.search);
 const templateCodes = new Map([["u", "gift"], ["l", "love"], ["w", "wedding"]]);
 const templateCode = params.get("t");
 const fixedNiche = templateCodes.get(templateCode);
+const viewingGifts = params.get("view") === "gifts";
+let newGift = false;
+let showingSavedGift = false;
 document.getElementById("template-chooser").hidden = Boolean(fixedNiche);
 document.getElementById("personalisation").hidden = !fixedNiche;
 document.querySelectorAll("[data-template-code]").forEach((link) => {
   const url = new URL(location.href);
   url.searchParams.delete("n");
+  url.searchParams.delete("new");
+  url.searchParams.delete("view");
   url.searchParams.set("t", link.dataset.templateCode);
   url.hash = "";
   link.href = `${url.pathname}${url.search}`;
@@ -412,11 +419,34 @@ function validGiftUrl(value) {
   const parsed = new URL(value, location.origin);
   return parsed.origin === location.origin && parsed.pathname === "/g" && parsed.hash && parsed.hash.length > 3;
 }
+function readGiftHistory() {
+  const raw = readStored(giftHistoryKey);
+  if (!raw) return [];
+  const history = JSON.parse(raw);
+  if (!Array.isArray(history) || history.some((entry) => !entry || typeof entry.url !== "string" || !validGiftUrl(entry.url))) {
+    throw new Error("Saved gifts could not be read. Please keep your downloaded images safe.");
+  }
+  return history;
+}
+function saveGiftHistory(value) {
+  const history = readGiftHistory();
+  const previous = readStored(unlockedKey);
+  if (previous) {
+    const saved = JSON.parse(previous);
+    if (typeof saved.url === "string" && validGiftUrl(saved.url) && !history.some((entry) => entry.url === saved.url)) {
+      history.push({ url: saved.url, savedAt: saved.savedAt || "" });
+    }
+  }
+  if (!history.some((entry) => entry.url === value.url)) history.push({ url: value.url, savedAt: value.savedAt });
+  if (writeStored(giftHistoryKey, JSON.stringify(history), ["localStorage"]) === 0) {
+    throw new Error("This browser could not save your gift history. Download your image now and keep this page open.");
+  }
+}
 function saveUnlocked(url, paymentId, order) {
   const value = { url, paymentId, order: order || null, savedAt: new Date().toISOString() };
-  if (writeStored(unlockedKey, JSON.stringify(value)) === 0) {
-    errorNode.textContent = "Your gift is ready. Download your card now; this browser could not save a copy.";
-  }
+  saveGiftHistory(value);
+  if (writeStored(unlockedKey, JSON.stringify(value)) === 0) throw new Error("This browser could not save your gift. Download your image now and keep this page open.");
+  document.getElementById("my-gifts").hidden = false;
 }
 async function showResult(url, { paymentId = "", order = null, restore = false } = {}) {
   if (!validGiftUrl(url)) throw new Error("The returned gift link is invalid.");
@@ -430,6 +460,8 @@ async function showResult(url, { paymentId = "", order = null, restore = false }
   document.getElementById("gift-card-preview").hidden = true;
   const niche = gift.template;
   const isWish = niche === "gift";
+  showingSavedGift = true;
+  document.getElementById("create-another").hidden = false;
   document.getElementById("gift-card-result").hidden = false;
   document.getElementById("result").setAttribute("aria-label", niche === "wedding"
     ? "Your invitation is ready" : "Your gift is ready");
@@ -440,7 +472,15 @@ async function showResult(url, { paymentId = "", order = null, restore = false }
   purchase.hidden = !previewed || giftUnlocked;
   showCheckout();
   document.getElementById("result-error").textContent = "";
-  if (!restore) saveUnlocked(giftUrl, paymentId, order);
+  let saved = true;
+  if (!restore) {
+    try { saveUnlocked(giftUrl, paymentId, order); }
+    catch (error) {
+      console.error("Could not save the unlocked gift:", error);
+      errorNode.textContent = error.message;
+      saved = false;
+    }
+  }
   await renderGiftCard(giftUrl, {
     ...gift, wish: isWish ? gift.wish : `${gift.partner2} & ${gift.partner1}`
   }, revision).catch((error) => {
@@ -449,6 +489,7 @@ async function showResult(url, { paymentId = "", order = null, restore = false }
     document.getElementById("result-error").textContent = `${error.message} Contact support for help recovering your gift.`;
   });
   document.getElementById("result").scrollIntoView({ behavior: "smooth" });
+  return saved;
 }
 async function renderGiftCard(url, gift, revision) {
   const download = document.getElementById("download-gift-card");
@@ -507,8 +548,12 @@ async function complete(order, response) {
 async function deliverOrder(order) {
   const gift = await window.ScanoraGiftCodec.decode(order.giftToken);
   if (gift.template !== order.template) throw new Error("The saved gift does not match the paid template.");
-  await showResult(window.ScanoraGiftCodec.giftUrl(order.giftToken), { paymentId: order.paymentId, order });
-  if (pendingOrder?.orderId === order.orderId) {
+  const saved = await showResult(window.ScanoraGiftCodec.giftUrl(order.giftToken), { paymentId: order.paymentId, order });
+  if (saved) {
+    removeStored(newGiftKey, ["sessionStorage"]);
+    newGift = false;
+  }
+  if (saved && pendingOrder?.orderId === order.orderId) {
     clearRecovery();
     pendingOrder = undefined;
   }
@@ -576,8 +621,9 @@ function showCheckout() {
   const requested = location.hash === "#purchase";
   const ready = Boolean(fixedNiche) && requested && Boolean(previewed) && !giftUnlocked;
   document.body.classList.toggle("result-mode", giftUnlocked);
-  document.getElementById("template-chooser").hidden = Boolean(fixedNiche);
-  document.getElementById("personalisation").hidden = !fixedNiche || ready || giftUnlocked;
+  document.getElementById("template-chooser").hidden = Boolean(fixedNiche) || viewingGifts || showingSavedGift;
+  document.getElementById("saved-gifts").hidden = !viewingGifts || showingSavedGift;
+  document.getElementById("personalisation").hidden = !fixedNiche || ready || giftUnlocked || showingSavedGift;
   document.getElementById("checkout").hidden = !ready;
   if (ready) {
     document.getElementById("checkout").scrollIntoView({ block: "start" });
@@ -680,12 +726,59 @@ async function restoreUnlocked() {
       console.warn("An unlocked link for a removed template was ignored.");
       return false;
     }
+    if (newGift || viewingGifts || !fixedNiche || gift.template !== fixedNiche) return false;
     await showResult(saved.url, { order: saved.order, restore: true });
     return true;
   } catch (error) {
     console.error("Saved unlocked link is invalid:", error);
     errorNode.textContent = "A saved gift link could not be restored. Please use a copy you saved after payment.";
     return false;
+  }
+}
+async function showSavedGifts() {
+  const list = document.getElementById("saved-gifts-list");
+  const error = document.getElementById("saved-gifts-error");
+  list.replaceChildren();
+  try {
+    const history = readGiftHistory();
+    const raw = readStored(unlockedKey);
+    if (raw) {
+      const saved = JSON.parse(raw);
+      if (typeof saved.url === "string" && validGiftUrl(saved.url) && !history.some((entry) => entry.url === saved.url)) {
+        history.push({ url: saved.url, savedAt: saved.savedAt || "" });
+      }
+    }
+    document.getElementById("my-gifts").hidden = history.length === 0;
+    if (!viewingGifts) return;
+    if (!history.length) {
+      list.textContent = "No gifts are saved in this browser yet.";
+      return;
+    }
+    for (const entry of history.reverse()) {
+      const token = decodeURIComponent(new URL(entry.url, location.origin).hash.slice(1));
+      const gift = await window.ScanoraGiftCodec.decode(token);
+      const row = document.createElement("div");
+      row.className = "saved-gift";
+      const label = document.createElement("span");
+      const name = gift.template === "gift" ? gift.wish : [gift.partner2, gift.partner1].filter(Boolean).join(" & ");
+      label.textContent = `${{ gift: "Wish", love: "Love", wedding: "Wedding" }[gift.template] || "Gift"}: ${name || "Your gift"}`;
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "secondary";
+      button.textContent = "View image";
+      button.addEventListener("click", () => {
+        showResult(entry.url, { restore: true }).catch((failure) => {
+          console.error("Could not open the saved gift:", failure);
+          error.textContent = "This saved gift could not be opened. Please use your downloaded image.";
+        });
+      });
+      row.append(label, button);
+      list.append(row);
+    }
+  } catch (failure) {
+    console.error("Could not load saved gifts:", failure);
+    error.textContent = "Saved gifts could not be loaded. Please use your downloaded images.";
+    document.getElementById("my-gifts").hidden = false;
   }
 }
 async function restorePendingPayment() {
@@ -724,11 +817,28 @@ async function collectPreviewTokenFromSession() {
 }
 function setPreviewReady(gift, token) {
   previewed = { ...gift, token };
-  giftUnlocked = Boolean(unlockedGift) && JSON.stringify(gift) === JSON.stringify(unlockedGift);
+  giftUnlocked = !newGift && Boolean(unlockedGift) && JSON.stringify(gift) === JSON.stringify(unlockedGift);
   purchase.hidden = giftUnlocked;
   purchase.disabled = false;
 }
 async function start() {
+  if (params.get("new") === "1") {
+    try {
+      sessionStorage.setItem(newGiftKey, "1");
+      for (const key of [formStateKey, previewKey, previewTokenKey]) sessionStorage.removeItem(key);
+      history.replaceState(null, "", "/");
+    } catch (error) {
+      console.error("Could not start a new gift:", error);
+      errorNode.textContent = "This browser could not start a fresh gift. Please enable browser storage.";
+      return;
+    }
+  }
+  try { newGift = sessionStorage.getItem(newGiftKey) === "1"; }
+  catch (error) {
+    console.error("Could not read the new gift state:", error);
+    errorNode.textContent = "This browser could not restore your gift session. Please enable browser storage.";
+    return;
+  }
   if (fixedNiche) restoreForm();
   if (fixedNiche) {
     document.querySelector('#checkout a[href="/preview"]').href = `/preview?t=${templateCode}`;
@@ -736,6 +846,7 @@ async function start() {
   }
   window.addEventListener("hashchange", showCheckout);
   await restoreUnlocked();
+  await showSavedGifts();
   await restorePendingPayment();
   const sessionPreview = await collectPreviewTokenFromSession();
   if (sessionPreview && fixedNiche && sessionPreview.niche === fixedNiche) {
@@ -808,7 +919,7 @@ purchase.addEventListener("click", async () => {
         showPaymentMessage(delayedPaymentMessage);
         return;
       }
-      if (state === "unpaid" && pendingOrder?.amount !== price * 100) {
+      if (state === "unpaid" && pendingOrder?.amount !== templatePrices[pendingOrder.template] * 100) {
         showPaymentMessage("The price has changed since this checkout started. Please contact us before paying again.");
         return;
       }
