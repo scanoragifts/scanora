@@ -22,7 +22,7 @@
     return Uint8Array.from(binary, (character) => character.charCodeAt(0));
   }
   async function encode(gift) {
-    if (!["gift", "love", "wedding"].includes(gift.template)) throw new Error("Please choose Wish, Love or Invitation.");
+    if (!["gift", "love", "wedding"].includes(gift.template)) throw new Error("Please choose Wish, Bond or Invitation.");
     const iv = crypto.getRandomValues(new Uint8Array(12));
     const cleartext = new TextEncoder().encode(JSON.stringify(gift));
     if (cleartext.length > 12000) throw new Error("Gift details are too long. Please shorten them.");
@@ -33,7 +33,7 @@
     return prefix + toBase64Url(token);
   }
   async function decode(token) {
-    if (token.startsWith("b1.")) throw new Error("Business cards are no longer available. Please choose Wish, Love or Invitation.");
+    if (token.startsWith("b1.")) throw new Error("Business cards are no longer available. Please choose Wish, Bond or Invitation.");
     if (!token.startsWith(prefix)) throw new Error("This gift link uses a legacy format.");
     const bytes = fromBase64Url(token.slice(prefix.length));
     if (bytes.length < 29 || bytes.length > 16000) throw new Error("This gift link is invalid.");

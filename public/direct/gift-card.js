@@ -187,7 +187,7 @@ export async function makeGiftCard(url, gift, qrCode) {
   context.letterSpacing = "0px";
   context.fillStyle = "#9c5267";
   context.font = '400 154px "Great Vibes", cursive';
-  context.fillText(gift.template === "love" ? "A love like ours" : "For you, with love", 800, 320);
+  context.fillText(gift.template === "love" ? (gift.bond === 1 ? "A bond to cherish" : "A love like ours") : "For you, with love", 800, 320);
   context.fillStyle = "#612b40";
   drawWish(context, gift.wish || "A little surprise for you");
   context.strokeStyle = "#c29a72";

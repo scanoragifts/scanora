@@ -30,7 +30,7 @@
         </a>
         <a class="template-option" data-template-code="l" href="/?t=l">
           <span class="template-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20.8 4.9a5.5 5.5 0 0 0-7.8 0L12 6l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.3a5.5 5.5 0 0 0 0-7.8Z"/></svg></span>
-          <span class="template-copy"><strong>Love</strong><span>Celebrate your story together.</span></span>
+          <span class="template-copy"><strong>Bond</strong><span>Celebrate a bond you cherish.</span></span>
           <span class="template-arrow" aria-hidden="true">→</span>
         </a>
         <a class="template-option" data-template-code="w" href="/?t=w">
@@ -60,7 +60,6 @@
           <fieldset class="date-fields">
             <legend>Your special date (optional)</legend>
             <input aria-label="Your special date" name="date" type="date" min="1900-01-01" max="2099-12-31">
-            <p class="hint">Add a date to include a timer, or leave it blank.</p>
           </fieldset>
           <fieldset class="letter-choice">
             <legend>Would you like to write a personal letter?</legend>
@@ -69,12 +68,10 @@
               <label><input type="radio" name="letterChoice" value="personal"> Yes</label>
             </div>
           </fieldset>
-          <p class="hint">We'll include a letter for you</p>
           <div id="letter-editor" hidden><label>Your letter<textarea name="letter" maxlength="500" disabled placeholder="Write a few words to share..."></textarea></label><p class="hint" id="letter-count">0 / 500 characters</p></div>
         </div>
         <button class="primary" id="preview-submit" type="submit">See my personalized preview <span aria-hidden="true">→</span></button>
-        <p class="hint">Preview for free. Unlock one gift with a one-time payment and no subscription. <a href="/pricing">What's included?</a></p>
-        <p class="hint">Only include details you have permission to share, and avoid sensitive information. <a href="/privacy">How we handle your information</a>.</p>
+        <p class="hint" id="price-hint">Free preview. One-time payment. <a href="/privacy">Privacy</a></p>
       </form>
     </section>
     <section class="card" id="checkout" hidden aria-label="Pay for your gift" tabindex="-1">

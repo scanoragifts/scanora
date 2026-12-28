@@ -150,13 +150,9 @@ test("production browser flows render all templates and recover a mocked checkou
           if (niche === "gift") {
             assert.equal(await page.locator('[name="recipient"], [name="sender"]').count(), 0);
             assert.equal(await page.locator('[name="wish"]').getAttribute("placeholder"), "e.g. Happy Anniversary Ram & Satya, Happy Birthday Priya");
-            const hint = page.getByText("We'll include a letter for you");
-            assert.equal(await hint.isVisible(), true);
             await page.getByRole("radio", { name: "Yes" }).check();
-            assert.equal(await hint.isHidden(), true);
             assert.equal(await page.locator("#letter-editor").isVisible(), true);
             await page.getByRole("radio", { name: "No" }).check();
-            assert.equal(await hint.isVisible(), true);
             assert.equal(await page.locator("#letter-editor").isHidden(), true);
           } else if (niche === "wedding") {
             assert.equal(await page.locator('[name="wish"]').isHidden(), true);
@@ -379,7 +375,34 @@ test("production browser flows render all templates and recover a mocked checkou
         }
       });
     }
-    await t.test("Love creates a personalized keepsake and restores a paid gift", async () => {
+    await t.test("creator forms use concise copy and even Wish spacing", async () => {
+      const context = await browser.newContext();
+      await context.route(`${base}/**`, routeBuild());
+      const page = await context.newPage();
+      try {
+        for (const code of ["u", "l", "w"]) {
+          await page.goto(`${base}/?t=${code}`);
+          await page.locator("#personalisation").waitFor({ state: "visible" });
+          assert.equal(await page.getByText("We'll include a letter for you").count(), 0);
+          assert.equal(await page.getByText("Add a date to include a timer", { exact: false }).count(), 0);
+          assert.match(await page.locator("#price-hint").textContent(), /^Free preview\. ₹1 one-time\. Privacy$/);
+          assert.equal(await page.locator("#price-hint a").getAttribute("href"), "/privacy");
+          if (code === "u") {
+            for (const width of [320, 1280]) {
+              await page.setViewportSize({ width, height: 800 });
+              const gaps = await page.locator(".creator-fields").first().evaluate((container) => {
+                const wish = container.querySelector('[name="wish"]').closest("label").getBoundingClientRect();
+                const date = container.querySelector(".date-fields").getBoundingClientRect();
+                const letter = container.querySelector(".letter-choice").getBoundingClientRect();
+                return [date.top - wish.bottom, letter.top - date.bottom];
+              });
+              assert.deepEqual(gaps, [18, 18], `Wish field gaps at ${width}px`);
+            }
+          }
+        }
+      } finally { await context.close(); }
+    });
+    await t.test("Bond creates a personalized keepsake and restores a paid gift", async () => {
       const context = await browser.newContext({ viewport: { width: 375, height: 800 } });
       await context.route(`${base}/**`, routeBuild());
       await context.addInitScript(mockResumableCheckout);
@@ -401,13 +424,13 @@ test("production browser flows render all templates and recover a mocked checkou
       page.on("pageerror", (error) => errors.push(error.message));
       try {
         await page.goto(`${base}/`);
-        await page.getByRole("link", { name: /Love Celebrate your story/ }).click();
+        await page.getByRole("link", { name: /Bond Celebrate a bond/ }).click();
         await page.waitForURL(`${base}/?t=l`);
-        assert.equal(await page.getByLabel("Relationship date").evaluate((input) => input.required), true);
+        assert.equal(await page.getByLabel("Your special date").evaluate((input) => input.required), true);
         assert.equal(await page.locator("#create-form").evaluate((form) => form.checkValidity()), false);
         await page.getByLabel("First name").fill("Sam");
         await page.getByLabel("Second name").fill("Alex");
-        await page.getByLabel("Relationship date").fill("2020-02-14");
+        await page.getByLabel("Your special date").fill("2020-02-14");
         await page.getByRole("radio", { name: "Yes" }).check();
         await page.locator('[name="letter"]').fill("Our story is my favorite.");
         await page.locator("#preview-submit").click();
@@ -420,10 +443,10 @@ test("production browser flows render all templates and recover a mocked checkou
         await page.locator("#video-opening.is-playing").waitFor({ state: "hidden" });
         assert.equal(await page.locator("#video-opening").isVisible(), true);
         assert.equal(await page.locator("#names").textContent(), "Sam & Alex");
-        assert.equal(await page.locator("#timer-label").textContent(), "Together since");
-        assert.equal(await page.locator("#heartbeat-label").textContent(), "HEARTBEATS SHARED");
+        assert.equal(await page.locator("#timer-label").textContent(), "Every moment since a special day...");
+        assert.equal(await page.locator("#heartbeat-label").textContent(), "ESTIMATED HEARTBEATS");
         assert.notEqual(await page.locator("#heartbeats").textContent(), "0");
-        assert.equal(await page.locator("#next-label").textContent(), "NEXT ANNIVERSARY");
+        assert.equal(await page.locator("#next-label").textContent(), "UNTIL THIS DAY RETURNS");
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
         await page.locator("#open-letter").click();
         await page.locator("#letter-screen").waitFor({ state: "visible" });
@@ -447,14 +470,28 @@ test("production browser flows render all templates and recover a mocked checkou
         assert.equal(await page.locator("#names").textContent(), "Sam & Alex");
         const token = await page.evaluate(async () => {
           const gift = await window.ScanoraGiftCodec.decode(decodeURIComponent(location.hash.slice(1)));
+          if (gift.bond !== 1) throw new Error("New Bond gifts must retain their inclusive wording.");
           return window.ScanoraGiftCodec.encode({ ...gift, date: "2090-02-14", letter: "" });
         });
         await page.goto(`${base}/g#${token}`);
         await page.reload();
         await page.locator("#gift").waitFor({ state: "visible" });
-        assert.equal(await page.locator("#timer-label").textContent(), "Counting down to your beginning...");
+        assert.equal(await page.locator("#timer-label").textContent(), "Counting down to a special day...");
         assert.equal(await page.locator("#heartbeats").textContent(), "0");
-        assert.equal(await page.locator("#next-label").textContent(), "OUR SPECIAL DAY");
+        assert.equal(await page.locator("#next-label").textContent(), "A DAY TO LOOK FORWARD TO");
+        await page.locator("#open-letter").click();
+        await page.locator("#letter-screen").waitFor({ state: "visible" });
+        assert.match(await page.locator("#letter-text").textContent(), /the bond we share/);
+        assert.doesNotMatch(await page.locator("#letter-text").textContent(), /my love|I love you/i);
+        const legacy = await page.evaluate(async () => {
+          const gift = await window.ScanoraGiftCodec.decode(decodeURIComponent(location.hash.slice(1)));
+          delete gift.bond;
+          return window.ScanoraGiftCodec.encode(gift);
+        });
+        await page.goto(`${base}/g#${legacy}`);
+        await page.reload();
+        await page.locator("#gift").waitFor({ state: "visible" });
+        assert.equal(await page.locator("#timer-label").textContent(), "Counting down to your beginning...");
         await page.locator("#open-letter").click();
         await page.locator("#letter-screen").waitFor({ state: "visible" });
         assert.match(await page.locator("#letter-text").textContent(), /Every moment with you/);
@@ -1176,7 +1213,7 @@ test("production browser flows render all templates and recover a mocked checkou
         });
         await assert.rejects(page.evaluate(() => window.ScanoraGiftCodec.encode({
           template: "business", wish: "Legacy Studio", phone: "919876543210"
-        })), /Please choose Wish, Love or Invitation/);
+        })), /Please choose Wish, Bond or Invitation/);
         await page.goto(`${base}/preview?t=b`);
         await page.locator("#error").waitFor({ state: "visible" });
         assert.match(await page.locator("#error").textContent(), /no longer available/);
@@ -1473,7 +1510,7 @@ test("production browser flows render all templates and recover a mocked checkou
         await page.reload();
         assert.equal(await page.locator('[name="wish"]').inputValue(), "Universal draft");
         assert.equal(await page.locator('[name="letter"]').inputValue(), "A personal letter.");
-        assert.equal(await page.getByText("We'll include a letter for you").isHidden(), true);
+        assert.equal(await page.getByText("We'll include a letter for you").count(), 0);
         await page.locator('[name="date"]').fill("2020-02-14");
         await page.locator("#preview-submit").click();
         await page.waitForURL(`${base}/preview?t=u`);
@@ -1503,9 +1540,9 @@ test("production browser flows render all templates and recover a mocked checkou
           assert.equal(await page.locator("#template-chooser").isVisible(), true);
           assert.equal(await page.locator("#personalisation").isHidden(), true);
           assert.equal(await page.locator("#checkout").isHidden(), true);
-          assert.deepEqual(await page.locator(".template-option strong").allTextContents(), ["Wish", "Love", "Invitation"]);
+          assert.deepEqual(await page.locator(".template-option strong").allTextContents(), ["Wish", "Bond", "Invitation"]);
           for (const [label, code, niche] of [
-            ["Wish", "u", "gift"], ["Love", "l", "love"], ["Invitation", "w", "wedding"]
+            ["Wish", "u", "gift"], ["Bond", "l", "love"], ["Invitation", "w", "wedding"]
           ]) {
             const link = page.getByRole("link", { name: new RegExp(label) });
             const url = new URL(await link.getAttribute("href"), base);

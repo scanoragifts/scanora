@@ -11,6 +11,7 @@ let activePreviewGift;
 let originalPreviewAction;
 const defaultLetter = "Life is made brighter by people like you, and today felt like the perfect moment to remind you how much you mean.\n\nThank you for the smiles, the memories, and the little moments that make life so much more special. They are worth holding close, today and for all the days to come.\n\nWherever life takes you, may you always find joy, kindness, and a reason to smile.";
 const loveLetter = "Every moment with you becomes a memory worth keeping.\n\nThank you for the love, laughter, and little moments we share. They make our story so special.\n\nHere's to all the memories still to come.";
+const bondLetter = "Some people make life's moments more meaningful, simply by being there.\n\nThank you for the laughter, the memories, and the bond we share.\n\nHere's to all the moments still to come.";
 const weddingLetter = "With the blessings of our families and the love of those closest to us, we are beginning a beautiful new chapter together.\n\nYour presence would make this day even more meaningful. Please join us as we celebrate our wedding, share joyful moments, and make memories to cherish for years to come.\n\nWe look forward to celebrating with you and your family.";
 function appendAction(parent, label, href, download = "") {
   const link = document.createElement("a");
@@ -190,7 +191,7 @@ function revealCelebration(motion, gift, initialLetter) {
   title.textContent = name;
   partner.textContent = romantic ? gift.partner1 : "";
   partner.hidden = !romantic;
-  el("opening-tagline").textContent = romantic ? "Two hearts. One beautiful story." : "The world is brighter because of you.";
+  el("opening-tagline").textContent = gift.bond === 1 ? "A bond worth celebrating." : romantic ? "Two hearts. One beautiful story." : "The world is brighter because of you.";
   opening.classList.toggle("wedding-opening-video", romantic);
   opening.classList.toggle("wish-opening-video", !romantic);
   video.setAttribute("aria-label", romantic
@@ -319,14 +320,15 @@ function fitLetterHeading() {
 }
 async function display(gift, preview) {
   if (!["gift", "love", "wedding"].includes(gift?.template)) {
-    throw new Error("This template is no longer available. Please choose Wish, Love or Invitation.");
+    throw new Error("This template is no longer available. Please choose Wish, Bond or Invitation.");
   }
   const calendar = window.GiftCalendar;
   const timezone = "Asia/Kolkata";
   const isWedding = gift.template === "wedding";
   const isLove = gift.template === "love";
+  const isBond = isLove && gift.bond === 1;
   if (isLove && (!gift.partner1?.trim() || !gift.partner2?.trim() || !gift.date)) {
-    throw new Error("This love gift is missing its names or relationship date.");
+    throw new Error("This Bond gift is missing its names or special date.");
   }
   const hasDate = isWedding || isLove || Boolean(gift.date);
   document.body.classList.toggle("universal-wish", !isWedding && !isLove);
@@ -340,8 +342,8 @@ async function display(gift, preview) {
     el("names").hidden = false;
     el("wish-hero").hidden = false;
   }
-  el("letter-text").textContent = gift.letter || (isWedding ? weddingLetter : isLove ? loveLetter : defaultLetter);
-  if (isLove) el("keepsake").setAttribute("aria-label", "Your love story");
+  el("letter-text").textContent = gift.letter || (isWedding ? weddingLetter : isBond ? bondLetter : isLove ? loveLetter : defaultLetter);
+  if (isLove) el("keepsake").setAttribute("aria-label", isBond ? "Your special bond" : "Your love story");
   if (isWedding) showWedding(gift);
   el("heartbeats").title = "Estimated at 72 beats per minute for one heart. Not a medical measurement.";
   (originalPreviewAction || el("preview-unlock")).querySelector("strong").textContent = `Pay ₹${templatePrices[gift.template]} & unlock`;
@@ -367,11 +369,17 @@ async function display(gift, preview) {
       el("remaining").textContent = future ? `Ceremony at ${time}` : `The celebration began at ${time}`;
       return;
     }
-    el("timer-label").textContent = isLove
+    el("timer-label").textContent = isBond
+      ? (future ? "Counting down to a special day..." : "Every moment since a special day...")
+      : isLove
       ? (future ? "Counting down to your beginning..." : "Together since")
       : (future ? "Counting down to a day worth remembering..." : "Every moment since a day to remember...");
     el("heartbeats").textContent = new Intl.NumberFormat("en-IN").format(calendar.heartbeatCount(start, now, 1, 72));
-    if (isLove) {
+    if (isBond) {
+      el("heartbeat-label").textContent = future ? "HEARTBEATS TO COME" : "ESTIMATED HEARTBEATS";
+      el("heartbeat-word").hidden = true;
+      el("heartbeat-context").textContent = future ? "A special day is on its way." : " since this special day.";
+    } else if (isLove) {
       el("heartbeat-label").textContent = future ? "HEARTBEATS TO COME" : "HEARTBEATS SHARED";
       el("heartbeat-word").hidden = true;
       el("heartbeat-context").textContent = future ? "Your story is about to begin." : " together.";
@@ -381,7 +389,9 @@ async function display(gift, preview) {
       el("heartbeat-context").textContent = future ? "A day worth remembering is on its way." : " since a day worth remembering.";
     }
     const next = calendar.anniversary(start, now, timezone);
-    el("next-label").textContent = isLove
+    el("next-label").textContent = isBond
+      ? (future ? "A DAY TO LOOK FORWARD TO" : next.today ? "A DAY WORTH CELEBRATING" : "UNTIL THIS DAY RETURNS")
+      : isLove
       ? (future ? "OUR SPECIAL DAY" : "NEXT ANNIVERSARY")
       : (future ? "A DAY TO LOOK FORWARD TO" : next.today ? "A DAY WORTH CELEBRATING" : "UNTIL THIS DAY RETURNS");
     el("next-date").textContent = new Intl.DateTimeFormat("en-IN", { timeZone: timezone, day: "numeric", month: "long", year: "numeric" }).format(next.today ? now : next.date);

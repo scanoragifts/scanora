@@ -1,6 +1,6 @@
 # Scanora
 
-Scanora is a static-first digital gift creator offering Wish and Love keepsakes
+Scanora is a static-first digital gift creator offering Wish and Bond keepsakes
 and a Wedding Invitation. Each template currently costs ₹1 as a one-time payment.
 
 Responsive templates retain the six-unit timer in one row and the transparent
@@ -14,13 +14,13 @@ Wish uses the same locally hosted Great Vibes calligraphy as the wedding names.
 Its date is optional: without one the opening and letter are shown without
 the timer, heartbeat estimate, or recurring-date section. Wedding dates remain
 required. Date entry uses the browser's native date picker.
-Wish, Love and Wedding open with teddy-bear videos above personalized
+Wish, Bond and Wedding open with teddy-bear videos above personalized
 text in the existing calligraphy font. The videos shrink into the keepsake
 header after the opening.
 If playback fails, viewers can retry or continue;
 reduced-motion preferences show the final illustration immediately.
 After the opening, each template shows a larger, centered teddy image with clear
-margins; the wish message is not repeated on the keepsake. Love and Wedding show
+margins; the wish message is not repeated on the keepsake. Bond and Wedding show
 the couple's names together. Wedding retains its countdown and venue instead of
 heartbeats. Longer content grows naturally. The letter and messenger bird use a
 pink paper theme.
@@ -113,7 +113,7 @@ is local build and test tooling; it is not deployed.
    captured UPI payment, amount, currency, template and refunds with Cashfree.
    The redirect alone is not proof of payment.
 4. After verification, the browser uses the preview's encrypted gift URL.
-   The result page displays a PNG with a download icon. Wish and Love receive
+   The result page displays a PNG with a download icon. Wish and Bond receive
    a floral greeting card with a large greeting, wish or names, and a personal closing line, without
    small-print taglines. Its burgundy QR has rounded modules and finder frames,
    with a clear four-module quiet zone and no artwork over its data. Longer links
@@ -143,7 +143,7 @@ is local build and test tooling; it is not deployed.
    Recovery requires
    the original browser's saved data; there is no server-side gift backup.
 
-Shop links can select the form directly with `?t=u` (Wish), `?t=l` (Love), or `?t=w`
+Shop links can select the form directly with `?t=u` (Wish), `?t=l` (Bond), or `?t=w`
 (Invitation). Add a referral with, for example,
 `?t=u&ref=SHOP101`. Missing or invalid template codes show a chooser before
 the form; legacy `n` parameters do not select a template. A shop link takes
@@ -151,11 +151,12 @@ precedence over a saved draft for another template.
 
 The former Business template is no longer available: `?t=b` shows the
 template chooser, old Business links show an unavailable message, and
-Cashfree payment endpoints accept `gift` (Wish), `love` (Love), and `wedding` (Invitation).
+Cashfree payment endpoints accept `gift` (Wish), `love` (Bond), and `wedding` (Invitation).
 Removed-template drafts and previews are not restored as Wish pages.
 
-Love collects two names, a relationship date and an optional letter. Its timer,
-anniversary and one-heart heartbeat estimate use that date.
+Bond collects two names, a special date and an optional letter. Its timer,
+recurring-date section and one-heart heartbeat estimate use that date. Existing
+Love links retain their original wording; new Bond links use inclusive wording.
 
 The wedding form collects the couple's names, date, 12-hour time, venue and an
 optional message. The invitation shows the names and event details; if no
@@ -186,7 +187,7 @@ a gift.
 - Policy pages are rendered from `server/direct-pages.cjs` at build time as
   static HTML and served directly by Vite during local development. About,
   Pricing, Privacy, Terms, Refunds, Delivery and Contact reuse Scanora's policy
-  content and design, adapted for Wish, Love and Invitation, signed and provider-side
+  content and design, adapted for Wish, Bond and Invitation, signed and provider-side
   payment verification and automatic browser-only recovery. Policy headings and prices use baseline-aligned
   lining numerals. The source module is not deployed as a server.
 - `scripts/build-pages.cjs` copies the licensed local font files, emits

@@ -19,7 +19,6 @@ const wishLabel = form.elements.wish.closest("label");
 const weddingNamesFields = document.getElementById("wedding-names-fields");
 const dateFields = form.querySelector(".date-fields");
 const letterChoice = form.querySelector(".letter-choice");
-const letterHint = letterChoice.nextElementSibling;
 const letterEditor = document.getElementById("letter-editor");
 const originalDateLegend = dateFields.querySelector("legend");
 const specialFields = document.createElement("div");
@@ -33,7 +32,7 @@ const nicheSelect = document.createElement("select");
 nicheSelect.name = "niche";
 nicheSelectLabel.append(nicheSelect);
 const nicheChoices = [
-  ["gift", "Wish"], ["love", "Love"], ["wedding", "Invitation"]
+  ["gift", "Wish"], ["love", "Bond"], ["wedding", "Invitation"]
 ];
 for (const [value, label] of nicheChoices) {
   const option = document.createElement("option");
@@ -134,6 +133,7 @@ function updateNiche() {
   const niche = nicheSelect.value;
   const hasNames = niche !== "gift";
   specialFields.replaceChildren();
+  specialFields.hidden = niche !== "wedding";
   wishLabel.hidden = hasNames;
   form.elements.wish.disabled = hasNames;
   weddingNamesFields.hidden = !hasNames;
@@ -148,8 +148,7 @@ function updateNiche() {
   form.elements.letter.maxLength = 500;
   dateFields.hidden = false;
   form.elements.date.required = hasNames;
-  dateFields.querySelector(".hint").hidden = hasNames;
-  letterChoice.hidden = letterHint.hidden = niche === "wedding";
+  letterChoice.hidden = niche === "wedding";
   updateLetterChoice();
   if (niche === "gift") {
     document.querySelector(".form-card .eyebrow").textContent = "A WISH, MADE PERSONAL";
@@ -159,10 +158,10 @@ function updateNiche() {
     originalDateLegend.textContent = "Your special date (optional)";
     form.elements.date.setAttribute("aria-label", "Your special date (optional)");
   } else if (niche === "love") {
-    document.querySelector(".form-card .eyebrow").textContent = "A LOVE STORY, MADE PERSONAL";
-    document.querySelector("#checkout .eyebrow").textContent = "YOUR LOVE GIFT IS READY";
-    originalDateLegend.textContent = "Relationship date";
-    form.elements.date.setAttribute("aria-label", "Relationship date");
+    document.querySelector(".form-card .eyebrow").textContent = "A BOND, MADE PERSONAL";
+    document.querySelector("#checkout .eyebrow").textContent = "YOUR BOND GIFT IS READY";
+    originalDateLegend.textContent = "Your special date";
+    form.elements.date.setAttribute("aria-label", "Your special date");
   } else if (niche === "wedding") {
     document.querySelector(".form-card .eyebrow").textContent = "A DAY TO REMEMBER, MADE FOR YOU";
     document.querySelector("#checkout .eyebrow").textContent = "YOUR INVITATION IS READY";
@@ -179,14 +178,11 @@ function updateNiche() {
     form.elements.wish.required = false;
     originalDateLegend.textContent = "Wedding date";
     form.elements.date.setAttribute("aria-label", "Wedding date");
-    letterChoice.hidden = letterHint.hidden = letterEditor.hidden = true;
+    letterChoice.hidden = letterEditor.hidden = true;
   }
   price = templatePrices[niche];
   purchase.textContent = `Pay ₹${price} & unlock ${niche === "wedding" ? "page" : "gift"}`;
-  const priceCopy = [...form.querySelectorAll(":scope > p.hint")].find((item) => item.textContent.includes("Preview for free"));
-  if (priceCopy?.firstChild?.nodeType === Node.TEXT_NODE) {
-    priceCopy.firstChild.nodeValue = `Preview for free. Unlock one gift for ₹${price} total, with no subscription. `;
-  }
+  document.getElementById("price-hint").firstChild.nodeValue = `Free preview. ₹${price} one-time. `;
   invalidatePreview();
 }
 function apiError(data, fallback) {
@@ -271,10 +267,10 @@ function details() {
   }
   if (niche === "love") {
     if (!values.partner1?.trim() || !values.partner2?.trim() || !date) {
-      throw new Error("Please enter both names and your relationship date.");
+      throw new Error("Please enter both names and your special date.");
     }
     return {
-      v: 2, niche, template: "love", partner1: values.partner1.trim(), partner2: values.partner2.trim(),
+      v: 2, niche, template: "love", bond: 1, partner1: values.partner1.trim(), partner2: values.partner2.trim(),
       wish: `${values.partner2.trim()} & ${values.partner1.trim()}`, date,
       letter: values.letter?.trim() || "", occasion: "anniversary"
     };
@@ -295,7 +291,7 @@ function details() {
       letter: values.message?.trim() || "", occasion: "wedding"
     };
   }
-  throw new Error("Please choose Wish, Love or Invitation.");
+  throw new Error("Please choose Wish, Bond or Invitation.");
 }
 function collectFormState() {
   return { niche: nicheSelect.value, values: Object.fromEntries(new FormData(form)) };
@@ -407,7 +403,6 @@ function restoreForm() {
 }
 function updateLetterChoice() {
   const personal = !letterChoice.hidden && form.elements.letterChoice.value === "personal";
-  letterHint.hidden = letterChoice.hidden || personal;
   letterEditor.hidden = !personal;
   form.elements.letter.disabled = !personal;
 }
@@ -761,7 +756,7 @@ async function showSavedGifts() {
       row.className = "saved-gift";
       const label = document.createElement("span");
       const name = gift.template === "gift" ? gift.wish : [gift.partner2, gift.partner1].filter(Boolean).join(" & ");
-      label.textContent = `${{ gift: "Wish", love: "Love", wedding: "Wedding" }[gift.template] || "Gift"}: ${name || "Your gift"}`;
+      label.textContent = `${{ gift: "Wish", love: "Bond", wedding: "Wedding" }[gift.template] || "Gift"}: ${name || "Your gift"}`;
       const button = document.createElement("button");
       button.type = "button";
       button.className = "secondary";
