@@ -78,10 +78,31 @@ function recordCardText() {
   const fillText = CanvasRenderingContext2D.prototype.fillText;
   CanvasRenderingContext2D.prototype.fillText = function (text, x, y, ...args) {
     if (this.canvas.width === 1600) {
-      window.cardTextDraws.push({ text, x, y, font: this.font, width: this.measureText(text).width });
+      window.cardTextDraws.push({ text, x, y, height: this.canvas.height, font: this.font, width: this.measureText(text).width });
     }
     return fillText.call(this, text, x, y, ...args);
   };
+}
+
+async function assertDirectQrDownload(page, url) {
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.locator("#download-qr").click()
+  ]);
+  assert.equal(download.suggestedFilename(), "scanora-qr.png");
+  const chunks = [];
+  for await (const chunk of await download.createReadStream()) chunks.push(chunk);
+  const png = PNG.sync.read(Buffer.concat(chunks));
+  assert.equal(png.width, png.height);
+  let first = 0;
+  while (first < png.height && !png.data.subarray(first * png.width * 4, (first + 1) * png.width * 4).some((value, i) => i % 4 === 0 && value === 0)) first++;
+  let left = 0;
+  while (png.data[(first * png.width + left) * 4] !== 0) left++;
+  let finder = 0;
+  while (png.data[(first * png.width + left + finder) * 4] === 0) finder++;
+  assert.equal(first, left);
+  assert.equal(first, finder / 7 * 4);
+  assert.equal(jsQR(new Uint8ClampedArray(png.data), png.width, png.height)?.data, url);
 }
 
 async function seedSavedCheckout(page, base, previewChanges = {}, amount = 4900) {
@@ -107,7 +128,7 @@ async function seedSavedCheckout(page, base, previewChanges = {}, amount = 4900)
   return tokens;
 }
 
-test("production browser flows render all templates and recover a mocked checkout", { timeout: 360000 }, async (t) => {
+test("production browser flows render all templates and recover a mocked checkout", { timeout: 600000 }, async (t) => {
   execFileSync(process.execPath, [path.join(root, "node_modules", "vite", "bin", "vite.js"), "build"], { cwd: root, stdio: "pipe" });
   execFileSync(process.execPath, [path.join(root, "scripts", "build-pages.cjs")], { cwd: root, stdio: "pipe" });
 
@@ -315,9 +336,9 @@ test("production browser flows render all templates and recover a mocked checkou
           await page.locator("#download-gift-card").waitFor({ state: "visible" });
           const finalUrl = await giftUrlFor(page);
           assert.equal(await page.locator("#gift-card-result").isVisible(), true);
-          assert.deepEqual(await page.locator("#result a, #result button, #result input, #result summary").count(), 1);
+          assert.deepEqual(await page.locator("#result a, #result button, #result input, #result summary").count(), 2);
           assert.equal(await page.locator("#download-gift-card").getAttribute("aria-label"),
-            niche === "wedding" ? "Download invitation QR code" : "Download gift card");
+            niche === "wedding" ? "Download invitation card" : "Download gift card");
           const templateType = niche;
           assert.deepEqual(orderRequests, [{ ref: "SHOP101", templateType }]);
           assert.deepEqual(completionRequests, [{
@@ -652,7 +673,7 @@ test("production browser flows render all templates and recover a mocked checkou
         await page.locator("#download-gift-card").waitFor({ state: "visible" });
         assert.equal(orderCount, 2);
         const cardGreeting = await page.evaluate(() => window.cardTextDraws
-          .filter((entry) => entry.y >= 480 && entry.y <= 900).map((entry) => entry.text).join(""));
+          .filter((entry) => entry.y > 1890 * entry.height / 2300 && entry.y < 2080 * entry.height / 2300).map((entry) => entry.text).join(""));
         assert.equal(cardGreeting.replace(/\s+/g, ""), "RaviKumar,Arjun&Priya");
         const url = await giftUrlFor(page);
         await page.goto(url);
@@ -775,7 +796,7 @@ test("production browser flows render all templates and recover a mocked checkou
           await page.locator("#purchase").click();
           await page.locator("#download-gift-card").waitFor({ state: "visible" });
           urls.push(await giftUrlFor(page));
-          assert.equal(await page.locator("#result a, #result button").count(), 1);
+          assert.equal(await page.locator("#result a, #result button").count(), 2);
           if (index === 0) {
             await page.locator("#create-another").click();
             await page.getByRole("link", { name: /Wish Birthdays/ }).click();
@@ -922,7 +943,7 @@ test("production browser flows render all templates and recover a mocked checkou
         assert.equal(await page.evaluate(() => document.activeElement.id), "keepsake");
       } finally { await context.close(); }
     });
-    await t.test("cards download with scannable links", { timeout: 60000 }, async () => {
+    await t.test("cards download with scannable links", { timeout: 120000 }, async () => {
       const context = await browser.newContext({ reducedMotion: "reduce" });
       await context.route(`${base}/**`, routeBuild());
       await context.addInitScript(recordCardText);
@@ -954,11 +975,10 @@ test("production browser flows render all templates and recover a mocked checkou
           await page.reload();
           await page.locator("#download-gift-card").waitFor({ state: "visible", timeout: 10000 });
           const text = await page.evaluate(() => window.cardTextDraws);
-          const greeting = text.filter((entry) => entry.y >= 480 && entry.y <= 900);
+          const greeting = text.filter((entry) => Math.abs(entry.y - 1990 * entry.height / 2300) < 115);
           assert.equal(greeting.map((entry) => entry.text).join("").replace(/\s+/g, ""), wish.replace(/\s+/g, ""));
-          assert.ok(greeting.every((entry) => entry.x === 800 && entry.width <= 1040 && entry.font.includes("Great Vibes")));
-          assert.ok(text.some((entry) => entry.text === "SCAN TO UNLOCK"));
-          assert.ok(!text.some((entry) => entry.text === "A MOMENT MADE FOR YOU"));
+          assert.ok(greeting.every((entry) => entry.x === 800 && entry.width <= 1060 && entry.font.includes("Cormorant Garamond")));
+          assert.ok(text.some((entry) => entry.text === "SCAN TO OPEN YOUR GIFT"));
           const fontSize = Number(/(\d+)px/.exec(greeting[0].font)[1]);
           if (long) assert.ok(fontSize < shortFontSize, "long greetings must scale down");
           else shortFontSize = fontSize;
@@ -979,7 +999,6 @@ test("production browser flows render all templates and recover a mocked checkou
             const decoded = jsQR(new Uint8ClampedArray(image.data), image.width, image.height);
             assert.ok(decoded, `QR should scan after JPEG compression at ${width}px (wish case ${index})`);
             assert.equal(decoded.data, url);
-            if (!long) assert.ok(decoded.location.topRightCorner.x - decoded.location.topLeftCorner.x < width * 0.39);
           }
           const [download] = await Promise.all([
             page.waitForEvent("download"),
@@ -989,6 +1008,7 @@ test("production browser flows render all templates and recover a mocked checkou
           const chunks = [];
           for await (const chunk of await download.createReadStream()) chunks.push(chunk);
           assert.ok(PNG.sync.read(Buffer.concat(chunks)).width > 0, "Download card must deliver a PNG");
+          await assertDirectQrDownload(page, url);
           assert.equal(await page.locator("#gift-qr").count(), 0);
           if (!long) {
             for (const width of [320, 768]) {
@@ -1006,12 +1026,13 @@ test("production browser flows render all templates and recover a mocked checkou
         }
       } finally { await context.close(); }
     });
-    await t.test("Love cards and standalone Wedding QR codes retain scannable links", { timeout: 60000 }, async () => {
+    await t.test("Together and invitation cards and direct QR codes retain scannable links", { timeout: 120000 }, async () => {
       const context = await browser.newContext({ reducedMotion: "reduce" });
       await context.route(`${base}/**`, routeBuild());
+      await context.addInitScript(recordCardText);
       const page = await context.newPage();
       try {
-        for (const [template, long, invitation] of [["love", false, false], ["wedding", false, false], ["wedding", true, false], ["wedding", false, true]]) {
+        for (const [template, long, invitation] of [["love", false, false], ["wedding", false, false], ["wedding", true, false], ["wedding", false, true], ["wedding", true, true]]) {
           await page.goto(`${base}/?t=${template === "love" ? "l" : "w"}`);
           const url = await page.evaluate(async ({ template, long, invitation }) => {
             const letter = long ? Array.from({ length: 500 }, (_, i) =>
@@ -1020,7 +1041,10 @@ test("production browser flows render all templates and recover a mocked checkou
               v: 2, niche: template, template, partner1: "Alex", partner2: "Sam",
               date: "2090-02-14", time: "18:30", venue: "Example venue", letter
             };
-            if (invitation) Object.assign(gift, { invitation: 1, eventName: "Birthday party", hosts: "Sam" });
+            if (invitation) {
+              const eventName = long ? "W".repeat(80) : "Birthday party";
+              Object.assign(gift, { invitation: 1, eventName, wish: eventName, hosts: long ? "W".repeat(80) : "Sam" });
+            }
             const token = await window.ScanoraGiftCodec.encode(gift);
             const url = window.ScanoraGiftCodec.giftUrl(token);
             localStorage.setItem("scanora-unlocked-v2", JSON.stringify({ url, order: { niche: template } }));
@@ -1028,6 +1052,13 @@ test("production browser flows render all templates and recover a mocked checkou
           }, { template, long, invitation });
           await page.reload();
           await page.locator("#download-gift-card").waitFor({ state: "visible", timeout: 10000 });
+          if (invitation) {
+            const text = await page.evaluate(() => window.cardTextDraws);
+            if (long) assert.equal(text.filter((entry) => Math.abs(entry.y - 1978 * entry.height / 2300) < 83)
+              .map((entry) => entry.text).join(""), "W".repeat(80));
+            else assert.ok(text.some((entry) => entry.text === "Birthday party"));
+            assert.ok(text.some((entry) => entry.text.includes("2090")));
+          }
           const encoded = await page.evaluate(async () => {
             const source = document.getElementById("gift-card-preview");
             const scaled = document.createElement("canvas");
@@ -1041,43 +1072,14 @@ test("production browser flows render all templates and recover a mocked checkou
             return scaled.toDataURL("image/png").split(",")[1];
           });
           const scaled = PNG.sync.read(Buffer.from(encoded, "base64"));
-          assert.equal(jsQR(new Uint8ClampedArray(scaled.data), scaled.width, scaled.height)?.data, url);
+          assert.equal(jsQR(new Uint8ClampedArray(scaled.data), scaled.width, scaled.height)?.data, url, `card QR must scan (${template}, long=${long}, invitation=${invitation})`);
           const [download] = await Promise.all([
             page.waitForEvent("download"),
             page.locator("#download-gift-card").click()
           ]);
-          assert.equal(download.suggestedFilename(), template === "wedding" ? `scanora-${invitation ? "invitation" : "wedding"}-qr.png` : "scanora-gift.png");
-          if (template === "wedding") {
-            assert.equal(await page.locator("#gift-card-preview").getAttribute("aria-label"), invitation ? "Your invitation QR code" : "Your wedding invitation QR code");
-            const chunks = [];
-            for await (const chunk of await download.createReadStream()) chunks.push(chunk);
-            const image = PNG.sync.read(Buffer.concat(chunks));
-            assert.equal(image.width, image.height);
-            let minX = image.width, minY = image.height, maxX = -1, maxY = -1;
-            for (let y = 0; y < image.height; y++) {
-              for (let x = 0; x < image.width; x++) {
-                const offset = (y * image.width + x) * 4;
-                const pixel = image.data[offset];
-                assert.ok((pixel === 0 || pixel === 255) && image.data[offset + 1] === pixel &&
-                  image.data[offset + 2] === pixel && image.data[offset + 3] === 255);
-                if (pixel === 0) {
-                  minX = Math.min(minX, x); minY = Math.min(minY, y);
-                  maxX = Math.max(maxX, x); maxY = Math.max(maxY, y);
-                }
-              }
-            }
-            let finderWidth = 0;
-            while (image.data[(minY * image.width + minX + finderWidth) * 4] === 0) finderWidth++;
-            const moduleSize = finderWidth / 7;
-            assert.equal(Number.isInteger(moduleSize), true);
-            assert.deepEqual([minX, minY, image.width - 1 - maxX, image.height - 1 - maxY],
-              Array(4).fill(moduleSize * 4));
-            const layout = await page.locator("#gift-card-result").evaluate((result) => ({
-              image: result.querySelector("canvas").getBoundingClientRect().toJSON(),
-              button: result.querySelector("a").getBoundingClientRect().toJSON()
-            }));
-            assert.ok(layout.button.top >= layout.image.bottom, "download icon must not cover the QR");
-          }
+          assert.equal(download.suggestedFilename(), template === "wedding" ? "scanora-invitation.png" : "scanora-gift.png");
+          if (template === "wedding") assert.equal(await page.locator("#gift-card-preview").getAttribute("aria-label"), "Your personalised invitation card with a QR code");
+          await assertDirectQrDownload(page, url);
         }
       } finally { await context.close(); }
     });

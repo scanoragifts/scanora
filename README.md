@@ -119,12 +119,10 @@ as access control; use authentication if free creation must be restricted.
    captured UPI payment, amount, currency, template and refunds with Cashfree.
    The redirect alone is not proof of payment.
 4. After verification, the browser uses the preview's encrypted gift URL.
-   The result page displays a PNG with a download icon. Wish and Together receive
-   a watercolor-style floral greeting card featuring the complete wish or names.
-   Its burgundy QR sits on the cream paper with a small scan prompt, rounded modules and finder frames,
-   with a clear four-module quiet zone and no artwork over its data. Longer links
-   receive a larger code to preserve readability. Invitation receives a standalone
-   black-on-white square QR with a four-module quiet zone for use on invitations.
+   The result page displays a navy-and-gold greeting card for each template, with
+   the wish, names or invitation details and a scannable QR. Two icons download
+   the card or a separate black-on-white QR PNG. Both QR codes have a clear
+   four-module quiet zone; longer links receive a larger code on the card.
    Test the printed QR at its intended size before distributing invitations.
    If a link cannot fit in a QR,
    an explicit error appears. The unlocked

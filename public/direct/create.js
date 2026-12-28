@@ -102,6 +102,7 @@ let purchaseBusy = false;
 let unlockedGift;
 let paymentMessage = "";
 let giftCardObjectUrl;
+let qrObjectUrl;
 let giftCardRevision = 0;
 const delayedPaymentMessage = "Payment confirmation is taking a little longer. Please try again shortly, or contact us if you were charged.";
 let giftUnlocked = false;
@@ -470,8 +471,11 @@ async function showResult(url, { paymentId = "", order = null, restore = false }
   unlockedGift = gift;
   const revision = ++giftCardRevision;
   if (giftCardObjectUrl) URL.revokeObjectURL(giftCardObjectUrl);
+  if (qrObjectUrl) URL.revokeObjectURL(qrObjectUrl);
   giftCardObjectUrl = undefined;
+  qrObjectUrl = undefined;
   document.getElementById("download-gift-card").hidden = true;
+  document.getElementById("download-qr").hidden = true;
   document.getElementById("gift-card-preview").hidden = true;
   const niche = gift.template;
   const isWish = niche === "gift";
@@ -508,18 +512,14 @@ async function showResult(url, { paymentId = "", order = null, restore = false }
 }
 async function renderGiftCard(url, gift, revision) {
   const download = document.getElementById("download-gift-card");
-  const { canvas, blob } = await makeGiftCard(url, gift, window.ScanoraQRCode);
+  const { canvas, blob, qrBlob } = await makeGiftCard(url, gift, window.ScanoraQRCode);
   if (revision !== giftCardRevision) return;
   const preview = document.getElementById("gift-card-preview");
   const isWedding = gift.template === "wedding";
-  document.getElementById("gift-card-result").classList.toggle("wedding-qr-result", isWedding);
-  preview.setAttribute("aria-label", isWedding
-    ? gift.invitation === 1 ? "Your invitation QR code" : "Your wedding invitation QR code"
-    : "Your personalised gift card with a QR code to open the surprise");
-  const qrLabel = gift.invitation === 1 ? "invitation" : "wedding";
-  download.download = isWedding ? `scanora-${qrLabel}-qr.png` : "scanora-gift.png";
-  download.setAttribute("aria-label", isWedding ? `Download ${qrLabel} QR code` : "Download gift card");
-  download.title = isWedding ? `Download ${qrLabel} QR code` : "Download gift card";
+  preview.setAttribute("aria-label", isWedding ? "Your personalised invitation card with a QR code" : "Your personalised gift card with a QR code to open the surprise");
+  download.download = isWedding ? "scanora-invitation.png" : "scanora-gift.png";
+  download.setAttribute("aria-label", isWedding ? "Download invitation card" : "Download gift card");
+  download.title = isWedding ? "Download invitation card" : "Download gift card";
   preview.width = canvas.width;
   preview.height = canvas.height;
   preview.getContext("2d").drawImage(canvas, 0, 0);
@@ -527,6 +527,10 @@ async function renderGiftCard(url, gift, revision) {
   giftCardObjectUrl = URL.createObjectURL(blob);
   download.href = giftCardObjectUrl;
   download.hidden = false;
+  qrObjectUrl = URL.createObjectURL(qrBlob);
+  const qrDownload = document.getElementById("download-qr");
+  qrDownload.href = qrObjectUrl;
+  qrDownload.hidden = false;
 }
 function setPendingOrder(order) {
   pendingOrder = order;

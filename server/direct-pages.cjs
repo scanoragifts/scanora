@@ -39,7 +39,7 @@ const pages = {
       <h2>Included in your purchase</h2>
       <ul><li>A personalised Wish or Together keepsake for &#8377;49.</li>
       <li>An Invitation page with a venue or online link for &#8377;99.</li>
-      <li>A personalised greeting card for Wish or Together, or a standalone Invitation QR code, when the link fits.</li>
+      <li>A personalised greeting card and a separate downloadable QR code for each template, when the link fits.</li>
       <li>Access to payment recovery on the original browser while its saved recovery information remains available.</li></ul>
       <h2>Free before payment</h2>
       <p>Personalisation and the complete preview are free. Paying unlocks the gift link for sharing. No account is required. Each additional gift requires a separate purchase.</p>

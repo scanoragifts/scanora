@@ -241,7 +241,6 @@
 .gift-card-result canvas{width:100%;margin:0}
 .download-icon{position:absolute;right:12px;bottom:12px;display:grid;place-items:center;width:48px;height:48px;border-radius:50%;background:#fffdfa;color:var(--ink);box-shadow:0 4px 16px #58372840}
 .download-icon svg{width:24px;height:24px}
-.wedding-qr-result{padding-bottom:60px}
-.wedding-qr-result .download-icon{right:0;bottom:0}
+.download-qr{bottom:68px}
 .gift-body.gift-preview{padding-bottom:calc(160px + env(safe-area-inset-bottom,0px))}
 .gift-body.wedding-gift.gift-preview .keepsake{min-height:calc(100svh - 160px - env(safe-area-inset-bottom,0px))}
