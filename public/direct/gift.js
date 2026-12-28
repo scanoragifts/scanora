@@ -343,7 +343,7 @@ async function display(gift, preview) {
   document.body.classList.toggle("love-gift", isLove);
   const start = hasDate ? calendar.startTimestamp(gift.date, isWedding ? gift.time || null : null, timezone) : null;
   document.querySelectorAll(".timer-label, .timer, .details-grid").forEach((element) => { element.hidden = !hasDate; });
-  const displayName = (isInvitation ? `${gift.eventName} · ${gift.hosts}` : isWedding || isLove ? `${gift.partner2} & ${gift.partner1}` : "") ||
+  const displayName = (isInvitation ? gift.hosts : isWedding || isLove ? `${gift.partner2} & ${gift.partner1}` : "") ||
     gift.name || gift.names?.join(" & ") || [gift.recipient, gift.sender].filter(Boolean).join(" & ");
   if (displayName) {
     el("names").textContent = displayName;
@@ -421,7 +421,7 @@ async function display(gift, preview) {
   el("letter-heading").tabIndex = -1;
   el("keepsake").hidden = false;
   const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
-  try { await document.fonts.load('400 64px "Great Vibes"', displayName || gift.wish); }
+  try { await document.fonts.load('400 64px "Great Vibes"', isInvitation ? `${gift.eventName} ${displayName}` : displayName || gift.wish); }
   catch (error) { console.warn("Could not load the calligraphy font; using the fallback font:", error); }
   await document.fonts.ready;
   el("gift").hidden = false;

@@ -21,7 +21,8 @@ If playback fails, viewers can retry or continue;
 reduced-motion preferences show the final illustration immediately.
 After the opening, each template shows a larger, centered teddy image with clear
 margins; the wish message is not repeated on the keepsake. Together shows two names;
-Invitation shows the event and hosts. Invitation retains its countdown and venue instead of
+Invitation shows the occasion on the opening screen and the names on the keepsake.
+Invitation retains its countdown and venue instead of
 heartbeats. Longer content grows naturally. The letter and messenger bird use a
 pink paper theme.
 

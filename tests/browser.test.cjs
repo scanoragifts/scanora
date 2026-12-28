@@ -235,7 +235,8 @@ test("production browser flows render all templates and recover a mocked checkou
           await page.setViewportSize({ width: 1280, height: 720 });
           if (niche === "wedding") {
             assert.equal(await page.locator("#keepsake").getAttribute("aria-label"), "Invitation to Birthday party");
-            assert.equal(await page.locator("#names").textContent(), "Birthday party · Sam");
+            assert.equal(await page.locator("#names").textContent(), "Sam");
+            assert.doesNotMatch(await page.locator("#keepsake").textContent(), /Birthday party/);
             assert.equal(await page.locator("#names").evaluate((node) =>
               getComputedStyle(node).fontFamily.includes("Great Vibes") &&
               [...document.fonts].some((font) => font.family === "Great Vibes" && font.status === "loaded")), true);
@@ -543,7 +544,8 @@ test("production browser flows render all templates and recover a mocked checkou
         await page.getByLabel("Venue or online link").fill("https://meet.example.test/room");
         await page.locator("#preview-submit").click();
         await page.waitForURL(/\/preview/);
-        assert.equal(await page.locator("#names").textContent(), "Wedding celebration · Ravi Kumar, Arjun");
+        assert.equal(await page.locator("#names").textContent(), "Ravi Kumar, Arjun");
+        assert.equal(await page.locator("#video-opening-title").textContent(), "Wedding celebration");
         assert.equal(await page.locator("#remaining").textContent(), "");
         assert.equal(await page.getByRole("link", { name: "Open online event" }).getAttribute("href"), "https://meet.example.test/room");
       } finally { await context.close(); }
@@ -736,7 +738,7 @@ test("production browser flows render all templates and recover a mocked checkou
         await page.locator("#opening-continue").click();
         assert.equal(await page.evaluate(() => document.activeElement.id), "keepsake");
         assert.equal(await page.locator("#opening-end-frame").isVisible(), true);
-        assert.equal(await page.locator("#names").textContent(), "Birthday · Sam");
+        assert.equal(await page.locator("#names").textContent(), "Sam");
         assert.equal(await page.locator(".heartbeat-panel").isHidden(), true);
       } finally { await context.close(); }
     });
@@ -1363,7 +1365,7 @@ test("production browser flows render all templates and recover a mocked checkou
         assert.equal(await page.locator("#remaining").textContent(), "");
         assert.equal(await page.evaluate(() => Object.hasOwn(JSON.parse(sessionStorage.getItem("scanora-preview-v1")), "time")), false);
         assert.equal(await page.locator("#opening-end-frame").isVisible(), true);
-        assert.equal(await page.locator("#names").textContent(), "Wedding · Ravi & Venkata Satyanarayana");
+        assert.equal(await page.locator("#names").textContent(), "Ravi & Venkata Satyanarayana");
         assert.equal(await page.locator(".wish-bloom-scene").isVisible(), false);
         await page.setViewportSize({ width: 320, height: 700 });
         await page.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth);
