@@ -12,6 +12,7 @@ let originalPreviewAction;
 const defaultLetter = "Life is made brighter by people like you, and today felt like the perfect moment to remind you how much you mean.\n\nThank you for the smiles, the memories, and the little moments that make life so much more special. They are worth holding close, today and for all the days to come.\n\nWherever life takes you, may you always find joy, kindness, and a reason to smile.";
 const loveLetter = "Every moment with you becomes a memory worth keeping.\n\nThank you for the love, laughter, and little moments we share. They make our story so special.\n\nHere's to all the memories still to come.";
 const bondLetter = "Some people make life's moments more meaningful, simply by being there.\n\nThank you for the laughter, the memories, and the bond we share.\n\nHere's to all the moments still to come.";
+const invitationLetter = "You're invited to share a special occasion with us.\n\nWe look forward to celebrating together.";
 const weddingLetter = "With the blessings of our families and the love of those closest to us, we are beginning a beautiful new chapter together.\n\nYour presence would make this day even more meaningful. Please join us as we celebrate our wedding, share joyful moments, and make memories to cherish for years to come.\n\nWe look forward to celebrating with you and your family.";
 function appendAction(parent, label, href, download = "") {
   const link = document.createElement("a");
@@ -147,10 +148,11 @@ async function refreshPreviewRecovery() {
   setPreviewRecovery(await findUnlockedForPreview(activePreviewGift));
 }
 function showWedding(gift) {
+  const invitation = gift.invitation === 1;
   document.body.classList.add("wedding-gift");
-  el("keepsake").setAttribute("aria-label", `Wedding of ${gift.partner2} and ${gift.partner1}`);
+  el("keepsake").setAttribute("aria-label", invitation ? `Invitation to ${gift.eventName}` : `Wedding of ${gift.partner2} and ${gift.partner1}`);
   document.querySelector(".heartbeat-panel").hidden = true;
-  el("open-letter").setAttribute("aria-label", "Open your wedding note");
+  el("open-letter").setAttribute("aria-label", invitation ? "Open your invitation note" : "Open your wedding note");
   el("open-letter").querySelector(".reveal-label").firstChild.textContent = "A note for our guests ";
   el("timer-label").textContent = "COUNTING DOWN TO OUR WEDDING";
   el("heartbeat-label").textContent = "WEDDING";
@@ -169,9 +171,10 @@ function showWedding(gift) {
     address.textContent = gift.venue;
     venue.append(address);
   }
+  const onlineUrl = invitation && safeHttpsUrl(gift.venue) && !weddingMapUrl(gift.venue) ? safeHttpsUrl(gift.venue) : "";
   const mapUrl = weddingMapUrl(gift.venue) || safeHttpsUrl(gift.mapUrl) || window.ScanoraGiftCodec.mapUrl(gift.venue);
-  appendAction(venue, "Open venue map", mapUrl);
-  el("letter-heading").textContent = "With love, " + [gift.partner2, gift.partner1].join(" & ");
+  appendAction(venue, onlineUrl ? "Open online event" : "Open venue map", onlineUrl || mapUrl);
+  el("letter-heading").textContent = invitation ? "You're invited" : "With love, " + [gift.partner2, gift.partner1].join(" & ");
 }
 function revealCelebration(motion, gift, initialLetter) {
   const opening = el("video-opening");
@@ -186,12 +189,13 @@ function revealCelebration(motion, gift, initialLetter) {
   const continueButton = el("opening-continue");
   const keepsake = el("keepsake");
   const wedding = gift.template === "wedding";
+  const invitation = wedding && gift.invitation === 1;
   const romantic = wedding || gift.template === "love";
-  const name = romantic ? gift.partner2 : gift.wish;
+  const name = invitation ? gift.eventName : romantic ? gift.partner2 : gift.wish;
   title.textContent = name;
-  partner.textContent = romantic ? gift.partner1 : "";
+  partner.textContent = invitation ? gift.hosts : romantic ? gift.partner1 : "";
   partner.hidden = !romantic;
-  el("opening-tagline").textContent = gift.bond === 1 ? "A bond worth celebrating." : romantic ? "Two hearts. One beautiful story." : "The world is brighter because of you.";
+  el("opening-tagline").textContent = invitation ? "You're invited to celebrate." : gift.bond === 1 ? "A bond worth celebrating." : romantic ? "Two hearts. One beautiful story." : "The world is brighter because of you.";
   opening.classList.toggle("wedding-opening-video", romantic);
   opening.classList.toggle("wish-opening-video", !romantic);
   video.setAttribute("aria-label", romantic
@@ -320,29 +324,33 @@ function fitLetterHeading() {
 }
 async function display(gift, preview) {
   if (!["gift", "love", "wedding"].includes(gift?.template)) {
-    throw new Error("This template is no longer available. Please choose Wish, Bond or Invitation.");
+    throw new Error("This template is no longer available. Please choose Wish, Together or Invitation.");
   }
   const calendar = window.GiftCalendar;
   const timezone = "Asia/Kolkata";
   const isWedding = gift.template === "wedding";
+  const isInvitation = isWedding && gift.invitation === 1;
   const isLove = gift.template === "love";
   const isBond = isLove && gift.bond === 1;
-  if (isLove && (!gift.partner1?.trim() || !gift.partner2?.trim() || !gift.date)) {
-    throw new Error("This Bond gift is missing its names or special date.");
+  if (isLove && (!gift.partner1?.trim() || !gift.partner2?.trim() || (!isBond && !gift.date))) {
+    throw new Error("This Together gift is missing required details.");
   }
-  const hasDate = isWedding || isLove || Boolean(gift.date);
+  if (isInvitation && (!gift.eventName?.trim() || !gift.hosts?.trim() || !gift.date || !gift.time || !gift.venue?.trim())) {
+    throw new Error("This invitation is missing required event details.");
+  }
+  const hasDate = isWedding || Boolean(gift.date);
   document.body.classList.toggle("universal-wish", !isWedding && !isLove);
   document.body.classList.toggle("love-gift", isLove);
   const start = hasDate ? calendar.startTimestamp(gift.date, isWedding ? gift.time : null, timezone) : null;
   document.querySelectorAll(".timer-label, .timer, .details-grid").forEach((element) => { element.hidden = !hasDate; });
-  const displayName = (isWedding || isLove ? `${gift.partner2} & ${gift.partner1}` : "") ||
+  const displayName = (isInvitation ? `${gift.eventName} · ${gift.hosts}` : isWedding || isLove ? `${gift.partner2} & ${gift.partner1}` : "") ||
     gift.name || gift.names?.join(" & ") || [gift.recipient, gift.sender].filter(Boolean).join(" & ");
   if (displayName) {
     el("names").textContent = displayName;
     el("names").hidden = false;
     el("wish-hero").hidden = false;
   }
-  el("letter-text").textContent = gift.letter || (isWedding ? weddingLetter : isBond ? bondLetter : isLove ? loveLetter : defaultLetter);
+  el("letter-text").textContent = gift.letter || (isInvitation ? invitationLetter : isWedding ? weddingLetter : isBond ? bondLetter : isLove ? loveLetter : defaultLetter);
   if (isLove) el("keepsake").setAttribute("aria-label", isBond ? "Your special bond" : "Your love story");
   if (isWedding) showWedding(gift);
   el("heartbeats").title = "Estimated at 72 beats per minute for one heart. Not a medical measurement.";
@@ -358,15 +366,15 @@ async function display(gift, preview) {
       fitCompactText(el(unit), 12);
     }
     if (isWedding) {
-      el("timer-label").textContent = future ? "COUNTING DOWN TO OUR WEDDING" : "OUR WEDDING DAY";
-      el("next-label").textContent = future ? "WEDDING DAY" : "WE CELEBRATED";
+      el("timer-label").textContent = isInvitation ? (future ? "COUNTING DOWN TO THE EVENT" : "THE EVENT DAY") : future ? "COUNTING DOWN TO OUR WEDDING" : "OUR WEDDING DAY";
+      el("next-label").textContent = isInvitation ? (future ? "EVENT DAY" : "THE EVENT") : future ? "WEDDING DAY" : "WE CELEBRATED";
       el("next-date").textContent = new Intl.DateTimeFormat("en-IN", {
         timeZone: timezone, day: "numeric", month: "long", year: "numeric"
       }).format(start);
       const time = new Intl.DateTimeFormat("en-IN", {
         timeZone: timezone, hour: "numeric", minute: "2-digit", hour12: true
       }).format(start);
-      el("remaining").textContent = future ? `Ceremony at ${time}` : `The celebration began at ${time}`;
+      el("remaining").textContent = isInvitation ? (future ? `Starts at ${time}` : `Started at ${time}`) : future ? `Ceremony at ${time}` : `The celebration began at ${time}`;
       return;
     }
     el("timer-label").textContent = isBond
@@ -409,7 +417,7 @@ async function display(gift, preview) {
   el("letter-heading").tabIndex = -1;
   el("keepsake").hidden = false;
   const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
-  try { await document.fonts.load('400 64px "Great Vibes"', isWedding || isLove ? `${gift.partner1} ${gift.partner2}` : gift.wish); }
+  try { await document.fonts.load('400 64px "Great Vibes"', displayName || gift.wish); }
   catch (error) { console.warn("Could not load the calligraphy font; using the fallback font:", error); }
   await document.fonts.ready;
   el("gift").hidden = false;

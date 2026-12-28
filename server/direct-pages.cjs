@@ -21,14 +21,14 @@ const pages = {
   "/about": {
     title: "Little moments, lasting gifts.",
     label: "About Scanora",
-    content: `<p class="policy-lead">Thoughtful digital Wish and Bond keepsakes and Wedding Invitations.</p>
+    content: `<p class="policy-lead">Thoughtful digital Wish and Together keepsakes and Invitations.</p>
       <h2>What we offer</h2>
-      <p>Scanora offers personalised Wish and Bond keepsakes and Wedding Invitation pages with venue maps. A one-time purchase unlocks a shareable page link. It is a digital experience, not a physical product or medical service.</p>
+      <p>Scanora offers personalised Wish and Together keepsakes and Invitation pages for events. A one-time purchase unlocks a shareable page link. It is a digital experience, not a physical product or medical service.</p>
       <h2>Who operates Scanora</h2>
       <p>Scanora is independently operated by Ram Vanumu in Kakinada, Andhra Pradesh, India. The operator is responsible for customer support, delivery concerns and refund requests.</p>
       ${contact}
       <h2>Preview before you purchase</h2>
-      <p>You can view your page for free before deciding to pay. Review names, dates, venue details, message and appearance carefully. Wish and Bond keepsakes include a default heartfelt message when no personal letter is selected.</p>
+      <p>You can view your page for free before deciding to pay. Review names, dates, venue details, message and appearance carefully. Wish and Together keepsakes include a default heartfelt message when no personal letter is selected.</p>
       <p><a href="/pricing">See exactly what the price includes</a> or <a href="/contact">contact us</a> with questions.</p>`
   },
   "/pricing": {
@@ -37,9 +37,9 @@ const pages = {
     content: `<p class="policy-price">&#8377;1 <span>INR, total per page</span></p>
       <p class="policy-lead">One-time payment. Applicable taxes included. No subscription, renewal charge or delivery fee.</p>
       <h2>Included in your purchase</h2>
-      <ul><li>A personalised Wish or Bond keepsake for &#8377;1.</li>
-      <li>A Wedding Invitation page with a venue map for &#8377;1.</li>
-      <li>A personalised greeting card for Wish or Bond, or a standalone Wedding QR code, when the link fits.</li>
+      <ul><li>A personalised Wish or Together keepsake for &#8377;1.</li>
+      <li>An Invitation page with a venue or online link for &#8377;1.</li>
+      <li>A personalised greeting card for Wish or Together, or a standalone Invitation QR code, when the link fits.</li>
       <li>Access to payment recovery on the original browser while its saved recovery information remains available.</li></ul>
       <h2>Free before payment</h2>
       <p>Personalisation and the complete preview are free. Paying unlocks the gift link for sharing. No account is required. Each additional gift requires a separate purchase.</p>
@@ -92,7 +92,7 @@ const pages = {
       <p>Fonts, animations and layout may vary with device, browser, accessibility preferences and screen size. Reduced-motion settings may remove animation. Appearance differences alone are not a promise of exact pixel matching across devices.</p>
       <h2 id="estimates">3. Heartbeat and date calculations</h2>
       <p><strong>The heartbeat display is an illustration, not a measurement.</strong> It assumes a constant 72 beats per minute for one heart. Actual heart rates vary substantially by individual, age, activity and health. It is not a medical assessment, health record, diagnosis or advice and must not be relied on for health decisions.</p>
-      <p>A date is optional for Wish keepsakes and required for Bond keepsakes. Their timers and recurring-date calculations use your entered calendar date at midnight in Asia/Kolkata. Without a Wish date, the timer, heartbeat estimate and recurring-date section are hidden. Wedding countdowns use your required wedding date and ceremony time in Asia/Kolkata. All calculations depend on your device's current clock. An incorrect clock/date, timezone assumptions, browser differences or software defects may affect the figures. Calendar months have different lengths. February 29 anniversaries are treated as February 28 in non-leap years. Future dates show a countdown and Wish and Bond keepsakes show zero accrued estimated heartbeats until that date starts; Wedding Invitations do not display a heartbeat estimate.</p>
+      <p>A date is optional for Wish and Together keepsakes. Their timers and recurring-date calculations use your entered calendar date at midnight in Asia/Kolkata. Without a date, the timer, heartbeat estimate and recurring-date section are hidden. Invitation countdowns use your required event date and time in Asia/Kolkata. All calculations depend on your device's current clock. An incorrect clock/date, timezone assumptions, browser differences or software defects may affect the figures. Calendar months have different lengths. February 29 anniversaries are treated as February 28 in non-leap years. Future dates show a countdown and Wish and Together keepsakes show zero accrued estimated heartbeats until that date starts; Invitations do not display a heartbeat estimate.</p>
       <p>Gift messages, including default wording, are expressive content, not factual claims about a recipient, relationship or future outcome. The service does not promise emotional, relationship, health or other real-world results.</p>
       <h2>4. Payment, delivery and recovery</h2>
       <p>Cashfree processes UPI payments. We display a purchased page link after checking the matching order, template, amount, currency, captured UPI payment and refund status directly with Cashfree. Legacy Razorpay orders remain verifiable during the transition. Failed or unverified payments do not unlock a page. Before authorising payment, read and agree to the Terms and Refund Policy at checkout. Change-of-mind refunds are generally unavailable after successful digital delivery. This does not waive statutory rights or refunds for non-delivery, confirmed duplicate charges, unresolved material defects or other legally required cases. Delivery takes place on the website, not by automatic email or post. Read the <a href="/delivery">delivery instructions</a> before closing the payment page.</p>
@@ -143,7 +143,7 @@ const pages = {
       <h2>How and when delivery happens</h2>
       <ol><li>Create and review your free preview.</li>
       <li>Accept the checkout terms and complete the one-time payment for your selected template through Cashfree.</li>
-      <li>After checking the saved order and matching UPI payment directly with Cashfree, the website displays your greeting card or Wedding QR code.</li>
+      <li>After checking the saved order and matching UPI payment directly with Cashfree, the website displays your greeting card or Invitation QR code.</li>
       <li>Download and share your image yourself. The QR code opens your page.</li></ol>
       <p>Delivery is normally available immediately after successful verification, but payment confirmation, network issues or service outages may cause delays. We do not automatically send gifts by email, SMS or WhatsApp, and we do not schedule delivery to a recipient.</p>
       <h2>If payment succeeds but no gift appears</h2>

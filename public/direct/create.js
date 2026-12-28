@@ -17,6 +17,7 @@ const shopRefKey = "scanora-shop-ref-v1";
 const fieldShell = form.querySelector(".creator-fields");
 const wishLabel = form.elements.wish.closest("label");
 const weddingNamesFields = document.getElementById("wedding-names-fields");
+const invitationFields = document.getElementById("invitation-fields");
 const dateFields = form.querySelector(".date-fields");
 const letterChoice = form.querySelector(".letter-choice");
 const letterEditor = document.getElementById("letter-editor");
@@ -32,7 +33,7 @@ const nicheSelect = document.createElement("select");
 nicheSelect.name = "niche";
 nicheSelectLabel.append(nicheSelect);
 const nicheChoices = [
-  ["gift", "Wish"], ["love", "Bond"], ["wedding", "Invitation"]
+  ["gift", "Wish"], ["love", "Together"], ["wedding", "Invitation"]
 ];
 for (const [value, label] of nicheChoices) {
   const option = document.createElement("option");
@@ -131,23 +132,27 @@ function makeInput(name, labelText, { max = 80, type = "text", required = false,
 }
 function updateNiche() {
   const niche = nicheSelect.value;
-  const hasNames = niche !== "gift";
+  const hasNames = niche === "love";
+  const isInvitation = niche === "wedding";
   specialFields.replaceChildren();
   specialFields.hidden = niche !== "wedding";
-  wishLabel.hidden = hasNames;
-  form.elements.wish.disabled = hasNames;
+  wishLabel.hidden = niche !== "gift";
+  form.elements.wish.disabled = niche !== "gift";
   weddingNamesFields.hidden = !hasNames;
   weddingNamesFields.querySelectorAll("input").forEach((input) => {
     input.disabled = !hasNames;
     input.required = hasNames;
   });
-  weddingNamesFields.querySelector('[name="partner2"]').closest("label").querySelector(".person-label").lastChild.textContent = niche === "love" ? "First name" : "Groom's name";
-  weddingNamesFields.querySelector('[name="partner1"]').closest("label").querySelector(".person-label").lastChild.textContent = niche === "love" ? "Second name" : "Bride's name";
-  form.elements.wish.required = !hasNames;
+  invitationFields.hidden = !isInvitation;
+  invitationFields.querySelectorAll("input").forEach((input) => {
+    input.disabled = !isInvitation;
+    input.required = isInvitation;
+  });
+  form.elements.wish.required = niche === "gift";
   form.elements.letter.required = false;
   form.elements.letter.maxLength = 500;
   dateFields.hidden = false;
-  form.elements.date.required = hasNames;
+  form.elements.date.required = isInvitation;
   letterChoice.hidden = niche === "wedding";
   updateLetterChoice();
   if (niche === "gift") {
@@ -158,26 +163,26 @@ function updateNiche() {
     originalDateLegend.textContent = "Your special date (optional)";
     form.elements.date.setAttribute("aria-label", "Your special date (optional)");
   } else if (niche === "love") {
-    document.querySelector(".form-card .eyebrow").textContent = "A BOND, MADE PERSONAL";
-    document.querySelector("#checkout .eyebrow").textContent = "YOUR BOND GIFT IS READY";
-    originalDateLegend.textContent = "Your special date";
-    form.elements.date.setAttribute("aria-label", "Your special date");
+    document.querySelector(".form-card .eyebrow").textContent = "A CONNECTION, MADE PERSONAL";
+    document.querySelector("#checkout .eyebrow").textContent = "YOUR GIFT IS READY";
+    originalDateLegend.textContent = "Your special date (optional)";
+    form.elements.date.setAttribute("aria-label", "Your special date (optional)");
   } else if (niche === "wedding") {
     document.querySelector(".form-card .eyebrow").textContent = "A DAY TO REMEMBER, MADE FOR YOU";
     document.querySelector("#checkout .eyebrow").textContent = "YOUR INVITATION IS READY";
     const timeFields = document.createElement("fieldset");
     timeFields.className = "wedding-time";
-    timeFields.innerHTML = `<legend>Wedding time</legend><div class="wedding-time-inputs">
-      <input name="eventHour" aria-label="Wedding hour" type="number" inputmode="numeric" min="1" max="12" placeholder="Hour" required>
-      <input name="eventMinute" aria-label="Wedding minute" type="number" inputmode="numeric" min="0" max="59" placeholder="Minute" required>
+    timeFields.innerHTML = `<legend>Event time</legend><div class="wedding-time-inputs">
+      <input name="eventHour" aria-label="Event hour" type="number" inputmode="numeric" min="1" max="12" placeholder="Hour" required>
+      <input name="eventMinute" aria-label="Event minute" type="number" inputmode="numeric" min="0" max="59" placeholder="Minute" required>
       <select name="eventPeriod" aria-label="AM or PM" required><option value="">AM / PM</option><option value="AM">AM</option><option value="PM">PM</option></select>
     </div>`;
     specialFields.append(timeFields);
-    makeInput("venue", "Wedding venue or address", { max: 120, required: true });
+    makeInput("venue", "Venue or online link", { max: 120, required: true });
     makeInput("message", "Invitation message (optional)", { max: 500, type: "textarea" });
     form.elements.wish.required = false;
-    originalDateLegend.textContent = "Wedding date";
-    form.elements.date.setAttribute("aria-label", "Wedding date");
+    originalDateLegend.textContent = "Event date";
+    form.elements.date.setAttribute("aria-label", "Event date");
     letterChoice.hidden = letterEditor.hidden = true;
   }
   price = templatePrices[niche];
@@ -257,7 +262,7 @@ function details() {
   const niche = nicheSelect.value;
   const date = form.elements.date.value;
   if (niche === "wedding" && new Date(`${date}T00:00:00`) < new Date(new Date().toDateString())) {
-    throw new Error("Wedding date must be today or later.");
+    throw new Error("Event date must be today or later.");
   }
   if (niche === "gift") {
     return {
@@ -266,8 +271,8 @@ function details() {
     };
   }
   if (niche === "love") {
-    if (!values.partner1?.trim() || !values.partner2?.trim() || !date) {
-      throw new Error("Please enter both names and your special date.");
+    if (!values.partner1?.trim() || !values.partner2?.trim()) {
+      throw new Error("Please enter both names.");
     }
     return {
       v: 2, niche, template: "love", bond: 1, partner1: values.partner1.trim(), partner2: values.partner2.trim(),
@@ -278,20 +283,28 @@ function details() {
   if (niche === "wedding") {
     const hour = Number(values.eventHour);
     const minute = Number(values.eventMinute);
-    if (!values.partner1?.trim() || !values.partner2?.trim() || !values.venue?.trim() ||
+    if (!values.eventName?.trim() || !values.hosts?.trim() || !values.venue?.trim() ||
         !values.eventHour || !values.eventMinute || !Number.isInteger(hour) || hour < 1 || hour > 12 ||
         !Number.isInteger(minute) || minute < 0 || minute > 59 || !["AM", "PM"].includes(values.eventPeriod)) {
-      throw new Error("Please complete both names, wedding date, time and venue.");
+      throw new Error("Please complete the event name, host, date, time and venue or online link.");
+    }
+    if (/^[a-z][a-z0-9+.-]*:\/\//i.test(values.venue.trim())) {
+      let onlineUrl;
+      try { onlineUrl = new URL(values.venue.trim()); }
+      catch { throw new Error("Please enter a valid HTTPS online link."); }
+      if (onlineUrl.protocol !== "https:" || onlineUrl.username || onlineUrl.password) {
+        throw new Error("Please enter a valid HTTPS online link.");
+      }
     }
     const time = `${String((hour % 12) + (values.eventPeriod === "PM" ? 12 : 0)).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
     return {
-      v: 2, niche, template: "wedding", partner1: values.partner1.trim(), partner2: values.partner2.trim(),
-      wish: "We are getting married", date, time,
+      v: 2, niche, template: "wedding", invitation: 1, eventName: values.eventName.trim(), hosts: values.hosts.trim(),
+      wish: values.eventName.trim(), date, time,
       venue: values.venue.trim(), mapUrl: window.ScanoraGiftCodec.mapUrl(values.venue.trim()),
       letter: values.message?.trim() || "", occasion: "wedding"
     };
   }
-  throw new Error("Please choose Wish, Bond or Invitation.");
+  throw new Error("Please choose Wish, Together or Invitation.");
 }
 function collectFormState() {
   return { niche: nicheSelect.value, values: Object.fromEntries(new FormData(form)) };
@@ -348,6 +361,22 @@ function restoreForm() {
       form.elements.wish.value = gift.wish || "";
       form.elements.date.value = gift.date || "";
       form.elements.letter.value = gift.letter || "";
+      if (gift.niche === "love") {
+        form.elements.partner1.value = gift.partner1 || "";
+        form.elements.partner2.value = gift.partner2 || "";
+      } else if (gift.niche === "wedding") {
+        form.elements.eventName.value = gift.eventName || "Wedding";
+        form.elements.hosts.value = gift.hosts || [gift.partner2, gift.partner1].filter(Boolean).join(" & ");
+        form.elements.venue.value = gift.venue || "";
+        form.elements.message.value = gift.letter || "";
+        const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(gift.time || "");
+        if (match) {
+          const hour = Number(match[1]);
+          form.elements.eventHour.value = String(hour % 12 || 12);
+          form.elements.eventMinute.value = match[2];
+          form.elements.eventPeriod.value = hour < 12 ? "AM" : "PM";
+        }
+      }
       form.elements.letterChoice.value = "personal";
       updateLetterChoice();
     } catch (error) { console.warn("The previous preview draft could not be restored:", error.message); }
@@ -390,6 +419,10 @@ function restoreForm() {
         form.elements.eventMinute.value = match[2];
         form.elements.eventPeriod.value = hour < 12 ? "AM" : "PM";
       }
+    }
+    if (savedNiche === "wedding" && (state.values?.partner1 || state.values?.partner2)) {
+      if (!state.values.eventName) form.elements.eventName.value = "Wedding";
+      if (!state.values.hosts) form.elements.hosts.value = [state.values.partner2, state.values.partner1].filter(Boolean).join(" & ");
     }
     updateLetterChoice();
     savingForm = false;
@@ -477,7 +510,7 @@ async function showResult(url, { paymentId = "", order = null, restore = false }
     }
   }
   await renderGiftCard(giftUrl, {
-    ...gift, wish: isWish ? gift.wish : `${gift.partner2} & ${gift.partner1}`
+    ...gift, wish: isWish || gift.invitation === 1 ? gift.wish : `${gift.partner2} & ${gift.partner1}`
   }, revision).catch((error) => {
     console.error("Could not generate the share image:", error);
     if (revision !== giftCardRevision) return;
@@ -494,10 +527,12 @@ async function renderGiftCard(url, gift, revision) {
   const isWedding = gift.template === "wedding";
   document.getElementById("gift-card-result").classList.toggle("wedding-qr-result", isWedding);
   preview.setAttribute("aria-label", isWedding
-    ? "Your wedding invitation QR code" : "Your personalised gift card with a QR code to open the surprise");
-  download.download = isWedding ? "scanora-wedding-qr.png" : "scanora-gift.png";
-  download.setAttribute("aria-label", isWedding ? "Download wedding QR code" : "Download gift card");
-  download.title = isWedding ? "Download wedding QR code" : "Download gift card";
+    ? gift.invitation === 1 ? "Your invitation QR code" : "Your wedding invitation QR code"
+    : "Your personalised gift card with a QR code to open the surprise");
+  const qrLabel = gift.invitation === 1 ? "invitation" : "wedding";
+  download.download = isWedding ? `scanora-${qrLabel}-qr.png` : "scanora-gift.png";
+  download.setAttribute("aria-label", isWedding ? `Download ${qrLabel} QR code` : "Download gift card");
+  download.title = isWedding ? `Download ${qrLabel} QR code` : "Download gift card";
   preview.width = canvas.width;
   preview.height = canvas.height;
   preview.getContext("2d").drawImage(canvas, 0, 0);
@@ -639,7 +674,7 @@ async function launchCheckout(order, giftForCheckout) {
   const checkout = new window.Razorpay({
     key: order.keyId, amount: order.amount, currency: order.currency, order_id: order.orderId,
     name: "Scanora",
-    description: order.template === "wedding" ? "Digital wedding invitation" : "Personalized gift",
+    description: order.template === "wedding" ? "Digital invitation" : "Personalized gift",
     method: { upi: true, card: false, netbanking: false, wallet: false, emi: false, paylater: false },
     config: {
       display: {
@@ -755,8 +790,11 @@ async function showSavedGifts() {
       const row = document.createElement("div");
       row.className = "saved-gift";
       const label = document.createElement("span");
-      const name = gift.template === "gift" ? gift.wish : [gift.partner2, gift.partner1].filter(Boolean).join(" & ");
-      label.textContent = `${{ gift: "Wish", love: "Bond", wedding: "Wedding" }[gift.template] || "Gift"}: ${name || "Your gift"}`;
+      const name = gift.template === "gift" ? gift.wish : gift.invitation === 1 ? gift.eventName :
+        [gift.partner2, gift.partner1].filter(Boolean).join(" & ");
+      const type = gift.template === "wedding" && gift.invitation !== 1 ? "Wedding" :
+        { gift: "Wish", love: "Together", wedding: "Invitation" }[gift.template] || "Gift";
+      label.textContent = `${type}: ${name || "Your gift"}`;
       const button = document.createElement("button");
       button.type = "button";
       button.className = "secondary";

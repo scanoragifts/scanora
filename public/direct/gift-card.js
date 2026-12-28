@@ -113,7 +113,7 @@ export async function makeGiftCard(url, gift, qrCode) {
     const canvas = document.createElement("canvas");
     canvas.width = canvas.height = moduleSize * (qr.modules.size + 8);
     const context = canvas.getContext("2d");
-    if (!context) throw new Error("This browser could not create the wedding QR code.");
+    if (!context) throw new Error(`This browser could not create the ${gift.invitation === 1 ? "invitation" : "wedding"} QR code.`);
     context.fillStyle = "#fff";
     context.fillRect(0, 0, canvas.width, canvas.height);
     context.fillStyle = "#000";
@@ -125,7 +125,7 @@ export async function makeGiftCard(url, gift, qrCode) {
       }
     }
     const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
-    if (!blob) throw new Error("This browser could not save the wedding QR code.");
+    if (!blob) throw new Error(`This browser could not save the ${gift.invitation === 1 ? "invitation" : "wedding"} QR code.`);
     return { canvas, blob };
   }
   const dense = qr.modules.size > 105;
