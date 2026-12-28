@@ -576,6 +576,7 @@ test("production browser flows render all templates and recover a mocked checkou
       const page = await context.newPage();
       try {
         await page.goto(`${base}/?t=w`);
+        assert.equal(await page.getByLabel("Occasion").getAttribute("placeholder"), "e.g. Scanora's Anniversary");
         await page.getByLabel("Occasion").fill("Wedding celebration");
         await page.getByLabel("Event date").fill("2090-02-14");
         assert.equal(await page.locator('[name="hosts"]').locator("..").textContent(), "Names");
