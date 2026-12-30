@@ -169,6 +169,94 @@ test("production browser flows render all templates and recover a mocked checkou
   let browser;
   try {
     browser = await chromium.launch({ executablePath: browserExecutable(), headless: true });
+    await t.test("New Year keeps its selected January date through preview, checkout and sharing", { timeout: 90000 }, async () => {
+      const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+      await context.route(`${base}/**`, routeBuild());
+      await context.addInitScript(mockResumableCheckout);
+      const id = `sc_${"8".repeat(32)}`;
+      let state = "unpaid";
+      let orderBody;
+      await context.route(`${base}/api/cashfree-create-order`, async (route) => {
+        orderBody = route.request().postDataJSON();
+        await route.fulfill({ json: { order_id: id, payment_session_id: "session_newyear", mode: "sandbox", amount: 49 } });
+      });
+      await context.route(`${base}/api/cashfree-check-order`, async (route) => {
+        await route.fulfill({ json: { state, order_id: id } });
+      });
+      const page = await context.newPage();
+      try {
+        await page.clock.setFixedTime(new Date("2026-12-30T04:00:00Z"));
+        await page.goto(`${base}/`);
+        await page.getByRole("link", { name: /New Year Fresh beginnings/ }).click();
+        await page.locator('[name="newYear"]:not(:disabled)').waitFor();
+        assert.equal(await page.locator('[name="newYear"]').inputValue(), "2026");
+        assert.equal(await page.locator('[name="date"]').isVisible(), false);
+        await page.locator('[name="newYear"]').fill("2100");
+        assert.equal(await page.locator('[name="newYear"]').evaluate((input) => input.validity.rangeOverflow), true);
+        await page.locator('[name="newYear"]').fill("2026");
+        await page.locator('[name="wish"]').fill("Happy New Year, Priya!");
+        await page.locator("#preview-submit").click();
+        await page.waitForURL(`${base}/preview?t=n`);
+        assert.equal(await page.evaluate(() => JSON.parse(sessionStorage.getItem("scanora-preview-v1")).date), "2026-01-01");
+        await page.locator("#video-opening.is-playing").waitFor();
+        assert.equal(await page.locator("#video-opening-title").textContent(), "Happy New Year, Priya!");
+        assert.equal(await page.locator("#opening-video").isVisible(), false);
+        assert.equal(await page.locator(".new-year-sky").isVisible(), true);
+        await page.getByRole("button", { name: "Continue to your gift" }).click();
+        assert.match(await page.locator("#timer-label").textContent(), /Every moment in your new year/);
+        assert.match(await page.locator("#heartbeat-context").textContent(), /since your new year began/);
+        assert.notEqual(await page.locator("#heartbeats").textContent(), "0");
+        await page.goto(`${base}/?t=n`);
+        assert.equal(await page.locator('[name="newYear"]').inputValue(), "2026");
+        await page.locator('[name="newYear"]').fill("2027.0");
+        await page.locator("#preview-submit").click();
+        await page.waitForURL(`${base}/preview?t=n`);
+        assert.equal(await page.evaluate(() => JSON.parse(sessionStorage.getItem("scanora-preview-v1")).date), "2027-01-01");
+        await page.getByRole("button", { name: "Continue to your gift" }).click();
+        assert.match(await page.locator("#timer-label").textContent(), /Counting down to your new year/);
+        assert.equal(await page.locator("#heartbeats").textContent(), "0");
+        assert.match(await page.locator("#next-date").textContent(), /1 January 2027/);
+        await page.locator("#preview-unlock").click();
+        await page.locator("#policy-accept").check();
+        await page.locator("#purchase").click();
+        await page.waitForFunction(() => window.checkoutOpens.length === 1);
+        assert.equal(orderBody.templateType, "gift");
+        state = "paid";
+        await page.reload();
+        await page.locator("#download-gift-card").waitFor({ state: "visible" });
+        const url = await giftUrlFor(page);
+        const saved = await page.evaluate(async (link) => window.ScanoraGiftCodec.decode(decodeURIComponent(new URL(link).hash.slice(1))), url);
+        assert.equal(saved.niche, "newyear");
+        assert.equal(saved.date, "2027-01-01");
+        await page.goto(url);
+        await page.getByRole("button", { name: "Continue to your gift" }).click();
+        assert.match(await page.locator("#next-date").textContent(), /1 January 2027/);
+        await page.emulateMedia({ reducedMotion: "reduce" });
+        await page.reload();
+        await page.locator("#gift").waitFor({ state: "visible" });
+        assert.equal(await page.locator("#video-opening-title").textContent(), "Happy New Year, Priya!");
+        assert.equal(await page.locator(".firework").first().isVisible(), false);
+        assert.equal(await page.locator("#opening-video").isVisible(), false);
+        await page.waitForFunction(() => !document.getElementById("video-opening").classList.contains("is-playing"), null, { timeout: 15000 });
+        assert.equal(await page.locator("#keepsake").evaluate((node) => node.inert), false);
+        await page.clock.setFixedTime(new Date("2027-01-02T04:00:00Z"));
+        await page.waitForFunction(() => document.getElementById("timer-label").textContent.includes("Every moment"));
+        assert.match(await page.locator("#next-date").textContent(), /1 January 2028/);
+        await page.goto(`${base}/ramvanumu?new=1`);
+        await page.getByRole("link", { name: /New Year Fresh beginnings/ }).click();
+        await page.locator('[name="newYear"]:not(:disabled)').waitFor();
+        await page.locator('[name="newYear"]').fill("2027");
+        await page.locator('[name="wish"]').fill("A bright year ahead!");
+        await page.locator("#preview-submit").click();
+        await page.waitForURL(`${base}/ramvanumu/preview?t=n`);
+        await page.locator("#preview-unlock").click();
+        await page.locator("#download-gift-card").waitFor({ state: "visible" });
+        const adminUrl = await giftUrlFor(page);
+        await page.reload();
+        await page.locator("#download-gift-card").waitFor({ state: "visible" });
+        assert.equal(await giftUrlFor(page), adminUrl);
+      } finally { await context.close(); }
+    });
     for (const niche of ["gift", "wedding"]) {
       await t.test(niche, async () => {
         const context = await browser.newContext();
@@ -443,7 +531,7 @@ test("production browser flows render all templates and recover a mocked checkou
         assert.notEqual(await page.locator('[data-template-code="u"] svg').innerHTML(),
           await page.locator('[data-template-code="l"] svg').innerHTML());
         assert.deepEqual(await page.locator(".template-copy span").allTextContents(), [
-          "Birthdays · Festivals · Milestones", "Friends · Family · Love", "Weddings · Birthdays · Celebrations"
+          "Birthdays · Festivals · Milestones", "Fresh beginnings · New memories", "Friends · Family · Love", "Weddings · Birthdays · Celebrations"
         ]);
         for (const code of ["u", "l", "w"]) {
           await page.goto(`${base}/?t=${code}`);
@@ -1844,7 +1932,7 @@ test("production browser flows render all templates and recover a mocked checkou
           assert.equal(await page.locator("#template-chooser").isVisible(), true);
           assert.equal(await page.locator("#personalisation").isHidden(), true);
           assert.equal(await page.locator("#checkout").isHidden(), true);
-          assert.deepEqual(await page.locator(".template-option strong").allTextContents(), ["Wish", "Together", "Invitation"]);
+          assert.deepEqual(await page.locator(".template-option strong").allTextContents(), ["Wish", "New Year", "Together", "Invitation"]);
           for (const [label, code, niche] of [
             ["Wish", "u", "gift"], ["Together", "l", "love"], ["Invitation", "w", "wedding"]
           ]) {

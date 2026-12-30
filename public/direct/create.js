@@ -19,6 +19,7 @@ const wishLabel = form.elements.wish.closest("label");
 const togetherNamesFields = document.getElementById("together-names-fields");
 const invitationFields = document.getElementById("invitation-fields");
 const dateFields = form.querySelector(".date-fields");
+const newYearField = document.getElementById("new-year-field");
 const letterChoice = form.querySelector(".letter-choice");
 const letterEditor = document.getElementById("letter-editor");
 const originalDateLegend = dateFields.querySelector("legend");
@@ -33,7 +34,7 @@ const nicheSelect = document.createElement("select");
 nicheSelect.name = "niche";
 nicheSelectLabel.append(nicheSelect);
 const nicheChoices = [
-  ["gift", "Wish"], ["love", "Together"], ["wedding", "Invitation"]
+  ["gift", "Wish"], ["newyear", "New Year"], ["love", "Together"], ["wedding", "Invitation"]
 ];
 for (const [value, label] of nicheChoices) {
   const option = document.createElement("option");
@@ -42,7 +43,7 @@ for (const [value, label] of nicheChoices) {
 }
 fieldShell.prepend(nicheSelectLabel);
 const params = new URLSearchParams(location.search);
-const templateCodes = new Map([["u", "gift"], ["l", "love"], ["w", "wedding"]]);
+const templateCodes = new Map([["u", "gift"], ["n", "newyear"], ["l", "love"], ["w", "wedding"]]);
 const adminMode = location.pathname === "/ramvanumu";
 const creatorPath = adminMode ? "/ramvanumu" : "/";
 const previewPath = adminMode ? "/ramvanumu/preview" : "/preview";
@@ -109,10 +110,10 @@ let giftUnlocked = false;
 let price = templatePrices.gift;
 let savingForm = false;
 function templateFor(niche) {
-  return niche;
+  return niche === "newyear" ? "gift" : niche;
 }
 function templateTypeFor(niche) {
-  return niche;
+  return templateFor(niche);
 }
 function setLabel(label, input, text) {
   label.replaceChildren(document.createTextNode(text), input);
@@ -142,12 +143,14 @@ function makeInput(name, labelText, { max = 80, type = "text", required = false,
 }
 function updateNiche() {
   const niche = nicheSelect.value;
+  const isNewYear = niche === "newyear";
+  const isWish = niche === "gift" || isNewYear;
   const hasNames = niche === "love";
   const isInvitation = niche === "wedding";
   specialFields.replaceChildren();
   specialFields.hidden = niche !== "wedding";
-  wishLabel.hidden = niche !== "gift";
-  form.elements.wish.disabled = niche !== "gift";
+  wishLabel.hidden = !isWish;
+  form.elements.wish.disabled = !isWish;
   togetherNamesFields.hidden = !hasNames;
   togetherNamesFields.querySelectorAll("input").forEach((input) => {
     input.disabled = !hasNames;
@@ -158,18 +161,25 @@ function updateNiche() {
     input.disabled = !isInvitation;
     input.required = isInvitation;
   });
-  form.elements.wish.required = niche === "gift";
+  form.elements.wish.required = isWish;
   form.elements.letter.required = false;
   form.elements.letter.maxLength = 500;
-  dateFields.hidden = false;
+  dateFields.hidden = isNewYear;
+  form.elements.date.disabled = isNewYear;
+  newYearField.hidden = !isNewYear;
+  form.elements.newYear.disabled = !isNewYear;
+  form.elements.newYear.required = isNewYear;
+  if (isNewYear && !form.elements.newYear.value) {
+    form.elements.newYear.value = new Intl.DateTimeFormat("en", { timeZone: "Asia/Kolkata", year: "numeric" }).format(new Date());
+  }
   form.elements.date.required = isInvitation;
   letterChoice.hidden = niche === "wedding";
   updateLetterChoice();
-  if (niche === "gift") {
-    document.querySelector(".form-card .eyebrow").textContent = "A WISH, MADE PERSONAL";
-    document.querySelector("#checkout .eyebrow").textContent = "YOUR WISH IS READY";
+  if (isWish) {
+    document.querySelector(".form-card .eyebrow").textContent = isNewYear ? "A NEW YEAR, MADE PERSONAL" : "A WISH, MADE PERSONAL";
+    document.querySelector("#checkout .eyebrow").textContent = isNewYear ? "YOUR NEW YEAR WISH IS READY" : "YOUR WISH IS READY";
     setLabel(wishLabel, form.elements.wish, "Your wish");
-    form.elements.wish.placeholder = "e.g. Happy Anniversary Ram & Satya, Happy Birthday Priya";
+    form.elements.wish.placeholder = isNewYear ? "e.g. Happy New Year, Priya!" : "e.g. Happy Anniversary Ram & Satya, Happy Birthday Priya";
     originalDateLegend.textContent = "Your special date (optional)";
     form.elements.date.setAttribute("aria-label", "Your special date (optional)");
   } else if (niche === "love") {
@@ -187,7 +197,7 @@ function updateNiche() {
     form.elements.date.setAttribute("aria-label", "Event date");
     letterChoice.hidden = letterEditor.hidden = true;
   }
-  price = templatePrices[niche];
+  price = templatePrices[templateFor(niche)];
   purchase.textContent = `Pay ₹${price} & unlock ${niche === "wedding" ? "page" : "gift"}`;
   document.getElementById("price-hint").firstChild.nodeValue = adminMode
     ? "Create this gift for free. " : `Free preview. ₹${price} one-time. `;
@@ -270,10 +280,11 @@ function details() {
   if (niche === "wedding" && new Date(`${date}T00:00:00`) < new Date(new Date().toDateString())) {
     throw new Error("Event date must be today or later.");
   }
-  if (niche === "gift") {
+  if (niche === "gift" || niche === "newyear") {
     return {
       v: 2, niche, template: "gift",
-      wish: values.wish.trim(), date, letter: values.letter?.trim() || "", occasion: "couple"
+      wish: values.wish.trim(), date: niche === "newyear" ? `${Number(values.newYear)}-01-01` : date,
+      letter: values.letter?.trim() || "", occasion: "couple"
     };
   }
   if (niche === "love") {
@@ -487,7 +498,7 @@ async function showResult(url, { paymentId = "", order = null, restore = false }
   document.getElementById("result").hidden = false;
   giftUnlocked = previewed
     ? JSON.stringify(gift) === JSON.stringify(await window.ScanoraGiftCodec.decode(previewed.token))
-    : !fixedNiche || niche === fixedNiche;
+    : !fixedNiche || (gift.niche === "newyear" ? "newyear" : gift.template) === fixedNiche;
   purchase.hidden = !previewed || giftUnlocked;
   showCheckout();
   document.getElementById("result-error").textContent = "";
@@ -747,7 +758,8 @@ async function restoreUnlocked() {
       console.warn("An unlocked link for a removed template was ignored.");
       return false;
     }
-    if (newGift || viewingGifts || !fixedNiche || gift.template !== fixedNiche) return false;
+    if (newGift || viewingGifts || !fixedNiche ||
+        (gift.niche === "newyear" ? "newyear" : gift.template) !== fixedNiche) return false;
     await showResult(saved.url, { order: saved.order, restore: true });
     return true;
   } catch (error) {
@@ -783,7 +795,7 @@ async function showSavedGifts() {
       const label = document.createElement("span");
       const name = gift.template === "gift" || gift.together === 1 ? gift.wish : gift.invitation === 1 ? gift.eventName :
         [gift.partner2, gift.partner1].filter(Boolean).join(" & ");
-      const type = gift.template === "wedding" && gift.invitation !== 1 ? "Wedding" :
+      const type = gift.niche === "newyear" ? "New Year" : gift.template === "wedding" && gift.invitation !== 1 ? "Wedding" :
         { gift: "Wish", love: "Together", wedding: "Invitation" }[gift.template] || "Gift";
       label.textContent = `${type}: ${name || "Your gift"}`;
       const button = document.createElement("button");

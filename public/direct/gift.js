@@ -12,6 +12,7 @@ let interval;
 let activePreviewGift;
 let originalPreviewAction;
 const defaultLetter = "Life is made brighter by people like you, and today felt like the perfect moment to remind you how much you mean.\n\nThank you for the smiles, the memories, and the little moments that make life so much more special. They are worth holding close, today and for all the days to come.\n\nWherever life takes you, may you always find joy, kindness, and a reason to smile.";
+const newYearLetter = "Here's to a new year filled with little joys, meaningful moments, and memories worth holding close.\n\nMay the days ahead bring you kindness, laughter, and new reasons to smile.\n\nWishing you a beautiful year, today and every day that follows.";
 const loveLetter = "Every moment with you becomes a memory worth keeping.\n\nThank you for the love, laughter, and little moments we share. They make our story so special.\n\nHere's to all the memories still to come.";
 const bondLetter = "Some people make life's moments more meaningful, simply by being there.\n\nThank you for the laughter, the memories, and the bond we share.\n\nHere's to all the moments still to come.";
 const invitationLetter = "You're invited to share a special occasion with us.\n\nWe look forward to celebrating together.";
@@ -178,7 +179,43 @@ function showWedding(gift) {
   appendAction(venue, onlineUrl ? "Open online event" : "Open venue map", onlineUrl || mapUrl);
   el("letter-heading").textContent = invitation ? "You're invited" : "With love, " + [gift.partner2, gift.partner1].join(" & ");
 }
+function revealNewYear(gift, initialLetter) {
+  const opening = el("video-opening");
+  const fallback = el("opening-fallback");
+  const keepsake = el("keepsake");
+  const continueButton = el("opening-continue");
+  opening.classList.add("new-year-opening");
+  opening.hidden = initialLetter;
+  el("video-opening-title").textContent = gift.wish;
+  el("opening-tagline").textContent = "Here's to a beautiful year ahead.";
+  el("opening-status").textContent = "";
+  el("opening-play").hidden = true;
+  continueButton.textContent = "Continue to your gift";
+  let finished = false;
+  let timeout;
+  function finish() {
+    if (finished) return;
+    finished = true;
+    clearTimeout(timeout);
+    const focusWasInOpening = fallback.contains(document.activeElement);
+    opening.classList.remove("is-playing");
+    fallback.hidden = true;
+    keepsake.inert = false;
+    if (focusWasInOpening) keepsake.focus({ preventScroll: true });
+  }
+  continueButton.addEventListener("click", finish);
+  if (initialLetter) {
+    finish();
+  } else {
+    opening.classList.add("is-playing");
+    keepsake.inert = true;
+    fallback.hidden = false;
+    timeout = setTimeout(finish, 10000);
+  }
+  return finish;
+}
 function revealCelebration(motion, gift, initialLetter) {
+  if (gift.niche === "newyear") return revealNewYear(gift, initialLetter);
   const opening = el("video-opening");
   const video = el("opening-video");
   const surface = el("opening-surface");
@@ -332,6 +369,7 @@ async function display(gift, preview) {
   const calendar = window.GiftCalendar;
   const timezone = "Asia/Kolkata";
   const isWedding = gift.template === "wedding";
+  const isNewYear = gift.template === "gift" && gift.niche === "newyear";
   const isInvitation = isWedding && gift.invitation === 1;
   const isLove = gift.template === "love";
   const isBond = isLove && gift.bond === 1;
@@ -346,6 +384,9 @@ async function display(gift, preview) {
   if (isInvitation && (!gift.eventName?.trim() || !gift.hosts?.trim() || !gift.date || !gift.venue?.trim())) {
     throw new Error("This invitation is missing required event details.");
   }
+  if (isNewYear && (!gift.wish?.trim() || !/^(?:19|20)\d{2}-01-01$/.test(gift.date || ""))) {
+    throw new Error("This New Year gift is missing its wish or celebration year.");
+  }
   const hasDate = isWedding || Boolean(gift.date);
   document.body.classList.toggle("universal-wish", !isWedding && !isLove);
   document.body.classList.toggle("love-gift", isLove);
@@ -358,7 +399,7 @@ async function display(gift, preview) {
     el("names").hidden = false;
     el("wish-hero").hidden = false;
   }
-  el("letter-text").textContent = gift.letter || (isInvitation ? invitationLetter : isWedding ? weddingLetter : isBond ? bondLetter : isLove ? loveLetter : defaultLetter);
+  el("letter-text").textContent = gift.letter || (isNewYear ? newYearLetter : isInvitation ? invitationLetter : isWedding ? weddingLetter : isBond ? bondLetter : isLove ? loveLetter : defaultLetter);
   if (isLove) el("keepsake").setAttribute("aria-label", isBond ? "Your special bond" : "Your love story");
   if (isWedding) showWedding(gift);
   el("heartbeats").title = "Estimated at 72 beats per minute for one heart. Not a medical measurement.";
@@ -390,13 +431,19 @@ async function display(gift, preview) {
       }
       return;
     }
-    el("timer-label").textContent = isBond
+    el("timer-label").textContent = isNewYear
+      ? (future ? "Counting down to your new year..." : "Every moment in your new year...")
+      : isBond
       ? (future ? "Counting down to a special day..." : "Every moment since a special day...")
       : isLove
       ? (future ? "Counting down to your beginning..." : "Together since")
       : (future ? "Counting down to a day worth remembering..." : "Every moment since a day to remember...");
     el("heartbeats").textContent = new Intl.NumberFormat("en-IN").format(calendar.heartbeatCount(start, now, 1, 72));
-    if (isBond) {
+    if (isNewYear) {
+      el("heartbeat-label").textContent = future ? "HEARTBEATS TO COME" : "IT'S BEEN ABOUT";
+      el("heartbeat-word").hidden = future;
+      el("heartbeat-context").textContent = future ? "A new year is on its way." : " since your new year began.";
+    } else if (isBond) {
       el("heartbeat-label").textContent = future ? "HEARTBEATS TO COME" : "ESTIMATED HEARTBEATS";
       el("heartbeat-word").hidden = true;
       el("heartbeat-context").textContent = future ? "A special day is on its way." : " since this special day.";
@@ -410,7 +457,9 @@ async function display(gift, preview) {
       el("heartbeat-context").textContent = future ? "A day worth remembering is on its way." : " since a day worth remembering.";
     }
     const next = calendar.anniversary(start, now, timezone);
-    el("next-label").textContent = isBond
+    el("next-label").textContent = isNewYear
+      ? (future ? "YOUR NEW YEAR BEGINS" : next.today ? "HAPPY NEW YEAR" : "UNTIL THE NEXT NEW YEAR")
+      : isBond
       ? (future ? "A DAY TO LOOK FORWARD TO" : next.today ? "A DAY WORTH CELEBRATING" : "UNTIL THIS DAY RETURNS")
       : isLove
       ? (future ? "OUR SPECIAL DAY" : "NEXT ANNIVERSARY")
@@ -418,7 +467,7 @@ async function display(gift, preview) {
     el("next-date").textContent = new Intl.DateTimeFormat("en-IN", { timeZone: timezone, day: "numeric", month: "long", year: "numeric" }).format(next.today ? now : next.date);
     const remaining = calendar.duration(now, next.date, timezone);
     const months = remaining.years * 12 + remaining.months;
-    el("remaining").textContent = next.today || next.date.getTime() === now.getTime() ? "A day to cherish!" : months || remaining.days
+    el("remaining").textContent = next.today || next.date.getTime() === now.getTime() ? (isNewYear ? "A fresh chapter begins!" : "A day to cherish!") : months || remaining.days
       ? `In ${months} ${months === 1 ? "month" : "months"}, ${remaining.days} ${remaining.days === 1 ? "day" : "days"}` : "Less than a day to go";
     el("progress").style.width = `${next.today ? 100 : Math.floor(next.progress)}%`;
   }
@@ -593,7 +642,7 @@ async function start() {
   let gift;
   if (preview) {
     const templateCode = new URLSearchParams(location.search).get("t");
-    if (["u", "l", "w"].includes(templateCode)) {
+    if (["u", "n", "l", "w"].includes(templateCode)) {
       el("preview-unlock").href = adminPreview
         ? `/ramvanumu?t=${templateCode}#unlock` : `/?t=${templateCode}#purchase`;
     }

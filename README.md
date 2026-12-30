@@ -1,7 +1,7 @@
 # Scanora
 
-Scanora is a static-first digital gift creator offering Wish and Together keepsakes
-and Invitations. Wish and Together cost ₹49 each; Invitation costs ₹99, as one-time payments.
+Scanora is a static-first digital gift creator offering Wish, New Year and Together keepsakes
+and Invitations. Wish, New Year and Together cost ₹49 each; Invitation costs ₹99, as one-time payments.
 
 Responsive templates retain the six-unit timer in one row and the transparent
 floating preview action. Couple names wrap within the available width.
@@ -17,6 +17,9 @@ required. Date entry uses the browser's native date picker.
 Wish, Together and Invitation open with teddy-bear videos above personalized
 text in the existing calligraphy font. The videos shrink into the keepsake
 header after the opening.
+New Year uses the Wish layout with a starry fireworks opening instead of the video.
+Its year defaults to the current year in Asia/Kolkata and can be changed; the timer
+and heartbeat estimate use January 1 of that selected year.
 If playback fails, viewers can retry or continue;
 reduced-motion preferences show the final illustration immediately.
 After the opening, each template shows a larger, centered teddy image with clear

@@ -54,8 +54,9 @@
 .template-option{display:flex;align-items:center;gap:18px;min-height:110px;padding:20px 22px;text-decoration:none;background:#fffdfc;border:1px solid var(--line);border-radius:20px;box-shadow:0 10px 32px #80344b08;transition:border-color .2s,transform .2s,box-shadow .2s}
 .template-option:hover{border-color:#ce9aaa;transform:translateY(-2px);box-shadow:0 14px 35px #80344b12}
 .template-icon{display:grid;place-items:center;flex:none;width:58px;height:58px;border-radius:18px;background:#fcf0f2;color:#a8445d}
-.template-option:nth-child(2) .template-icon{background:#f9f0e9;color:#a77055}
-.template-option:nth-child(3) .template-icon{background:#f3eef5;color:#83647f}
+.template-option[data-template-code="n"] .template-icon{background:#f1eef9;color:#645784}
+.template-option[data-template-code="l"] .template-icon{background:#f9f0e9;color:#a77055}
+.template-option[data-template-code="w"] .template-icon{background:#f3eef5;color:#83647f}
 .template-icon svg{width:27px;height:27px}
 .template-copy{display:grid;gap:5px;flex:1}
 .template-copy strong{font:700 26px/1 var(--serif)}
@@ -107,6 +108,28 @@
 .universal-wish .video-opening:not(.is-playing) .opening-video-position,.love-gift .video-opening:not(.is-playing) .opening-video-position,.wedding-gift .video-opening:not(.is-playing) .opening-video-position{position:relative;inset:auto}
 .universal-wish .video-opening:not(.is-playing) .opening-surface,.love-gift .video-opening:not(.is-playing) .opening-surface,.wedding-gift .video-opening:not(.is-playing) .opening-surface{width:100%}
 @media(prefers-reduced-motion:reduce){.video-opening-title,.opening-line,.opening-heart,.opening-tagline,.opening-decoration span{animation:none}}
+.new-year-sky{display:none;position:absolute;inset:0;overflow:hidden;background:radial-gradient(ellipse at 50% 100%,#263053,#10172c 55%,#090f20)}
+.new-year-sky::before,.new-year-sky::after{content:"";position:absolute;inset:0;background-image:radial-gradient(1px 1px at 18px 22px,#fff9df 95%,transparent),radial-gradient(1px 1px at 73px 58px,#eee5c6 95%,transparent),radial-gradient(1.5px 1.5px at 115px 110px,#fff8dd 95%,transparent);background-size:147px 137px;opacity:.55}
+.new-year-sky::after{background-position:66px 46px;opacity:.2}
+.new-year-opening .new-year-sky{display:block}
+.new-year-opening .opening-surface video,.new-year-opening .opening-surface img,.new-year-opening .opening-connection,.new-year-opening .opening-decoration{display:none}
+.video-opening.new-year-opening.is-playing{background:#090f20}
+.new-year-opening.is-playing .opening-video-position{position:absolute;inset:0;order:initial;width:100%;height:100%;margin:0;overflow:hidden;mask-image:none;-webkit-mask-image:none}
+.new-year-opening.is-playing .opening-surface{width:100%;height:100%;aspect-ratio:auto}
+.new-year-opening.is-playing .opening-copy{padding:40px 22px 10px}
+.gift-body .new-year-opening .video-opening-title{color:#fff3d4;text-shadow:0 2px 24px #dfb66c80}
+.new-year-opening .opening-tagline{color:#e8d9bc}
+.new-year-opening .opening-fallback{color:#fff4db;padding-bottom:32px}
+.new-year-opening .opening-actions button{background:#ffffff12;border-color:#e4c99088;color:#fff4db}
+.new-year-opening.is-playing .new-year-sky::before{animation:new-year-twinkle 4s ease-in-out infinite alternate}
+.new-year-opening.is-playing .new-year-sky::after{animation:new-year-twinkle 5s ease-in-out -2s infinite alternate-reverse}
+.firework{display:none;position:absolute;width:clamp(120px,30vw,250px);aspect-ratio:1;transform:translate(-50%,-50%) scale(.1);opacity:0;background:radial-gradient(circle at 50% 5%,#ffe4a0 0 2px,transparent 3px),radial-gradient(circle at 72% 11%,#f8babc 0 2px,transparent 3px),radial-gradient(circle at 89% 28%,#ffe4a0 0 2px,transparent 3px),radial-gradient(circle at 95% 50%,#f8d48e 0 2px,transparent 3px),radial-gradient(circle at 89% 72%,#f8babc 0 2px,transparent 3px),radial-gradient(circle at 72% 89%,#ffe4a0 0 2px,transparent 3px),radial-gradient(circle at 50% 95%,#f8d48e 0 2px,transparent 3px),radial-gradient(circle at 28% 89%,#f8babc 0 2px,transparent 3px),radial-gradient(circle at 11% 72%,#ffe4a0 0 2px,transparent 3px),radial-gradient(circle at 5% 50%,#f8d48e 0 2px,transparent 3px),radial-gradient(circle at 11% 28%,#f8babc 0 2px,transparent 3px),radial-gradient(circle at 28% 11%,#ffe4a0 0 2px,transparent 3px);filter:drop-shadow(0 0 4px #f4cb8a)}
+.firework::before{content:"";position:absolute;inset:8%;background:repeating-conic-gradient(from -1deg,#ffe4a0 0deg 1deg,transparent 2deg 30deg);mask-image:radial-gradient(circle,transparent 17%,#000 34%,transparent 71%);-webkit-mask-image:radial-gradient(circle,transparent 17%,#000 34%,transparent 71%)}
+.new-year-opening.is-playing .firework{display:block;animation:new-year-burst 7.2s ease-out infinite}
+.firework:nth-child(1){left:22%;top:20%}.firework:nth-child(2){left:75%;top:29%;animation-delay:1.8s!important}.firework:nth-child(3){left:35%;top:70%;animation-delay:3.6s!important}.firework:nth-child(4){left:79%;top:68%;animation-delay:5.4s!important}
+@keyframes new-year-twinkle{from{opacity:.2}to{opacity:.7}}
+@keyframes new-year-burst{0%{transform:translate(-50%,-50%) scale(.05);opacity:0}4%{opacity:1}22%{transform:translate(-50%,-50%) scale(1);opacity:.85}30%,100%{transform:translate(-50%,-50%) scale(1.15);opacity:0}}
+@media(prefers-reduced-motion:reduce){.new-year-opening.is-playing .new-year-sky::before,.new-year-opening.is-playing .new-year-sky::after{animation:none}.new-year-opening.is-playing .firework{display:none}}
 .gift-body.gift-preview{padding-bottom:calc(104px + env(safe-area-inset-bottom,0px))}
 .gift-body .preview-banner{position:fixed;top:auto;bottom:calc(20px + env(safe-area-inset-bottom,0px));left:auto;right:env(safe-area-inset-right,0px);display:block;background:none;color:var(--wish-ink);border:0;padding:0;box-shadow:none}
 .preview-actions{display:flex;align-items:center;gap:8px}
